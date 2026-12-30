@@ -1,0 +1,115 @@
+// Sky, sun, clouds, wind and the camera's finish. The scene still draws if any of this fails: every hook falls back to the plain picture.
+(function(){
+const FX={ok:false,post:true,fly:false},RAD=Math.PI/180,LAT=-30.992,LON=150.2426,BR=[5.8e-6,13.5e-6,33.1e-6],BM=5e-6,HA=8400,cl=(v,a,b)=>v<a?a:v>b?b:v;
+let T,rn,sc,light,hemi,dome,rt,ps,pm,pcam,leaves,puffs,grass,perfAt=0,holds=0,pn=0,last=0,gap=33,cost=8,seen=0,beat=16,hold=0,env={wx:0,wz:0,sp:0,rain:0},pf=null,pp=null,V2;
+const U=FX.U={uT:{value:0},uWind:{value:null},uSun:{value:null},uSunC:{value:null},uCO:{value:null},uCov:{value:null},uCT:{value:null},uCS:{value:5200},uCH:{value:1400},uCSh:{value:.3},uCan:{value:null},uTS:{value:0},uNK:{value:0},uN0:{value:null},uN1:{value:null},uN2:{value:null},uN3:{value:null},uN4:{value:null}};
+// one noise field drives the clouds in the sky and their shadows on the ground, so a shadow sits under its cloud
+FX.NOISE=`uniform sampler2D uCT,uCan;uniform vec2 uCO,uCov;uniform float uCS,uCH,uCSh,uTS;
+float cloudD(vec2 xz){return smoothstep(uCov.x,uCov.y,texture2D(uCT,xz/uCS+uCO).r);}
+float cloudS(vec2 xz){return smoothstep(uCov.x-.05,uCov.y+.08,texture2D(uCT,xz/uCS+uCO).g);}
+`;
+// the cloud field is worked out once into a small repeating picture (a 5 km tile), so the sky and the ground each read it with one lookup
+const cloudTex=()=>{const N=256,d=new Uint8Array(N*N*4),hash=(x,y,s)=>{let h=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(s,1274126177)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296},
+ vn=(x,y,P,s)=>{const i=Math.floor(x),k=Math.floor(y),fx=x-i,fy=y-k,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy),a=hash(i%P,k%P,s),b=hash((i+1)%P,k%P,s),c=hash(i%P,(k+1)%P,s),e=hash((i+1)%P,(k+1)%P,s);return(a+(b-a)*u)*(1-v)+(c+(e-c)*u)*v},
+ fbm=(x,y,P,s)=>{let a=.5,t=0;for(let o=0;o<4;o++){t+=a*vn(x*P,y*P,P,s+o);P*=2;a*=.5}return t};
+ for(let k=0;k<N;k++)for(let i=0;i<N;i++){const f1=fbm(i/N,k/N,4,1),f2=fbm(i/N,k/N,12,9),q=(k*N+i)*4;d[q]=Math.min(255,(f1+.35*f2)/1.35*255);d[q+1]=Math.min(255,(f1+.2)/1.35*255);d[q+3]=255}
+ const t=new T.DataTexture(d,N,N,T.RGBAFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t};
+
+// where the sun is over Gunnedah at a clock time on a date (NSW time, daylight saving included)
+const sunAt=(date,min)=>{const[y,m,d]=date.split('-').map(Number),sun1=(mo)=>{const w=new Date(Date.UTC(y,mo,1)).getUTCDay();return 1+(7-w)%7},md=m*100+d,dst=md>=1000+sun1(9)||md<400+sun1(3),utc=Date.UTC(y,m-1,d)+(min-(dst?660:600))*6e4,n=utc/864e5+2440587.5-2451545,
+ L=(280.46+.9856474*n)%360,g=((357.528+.9856003*n)%360)*RAD,lam=(L+1.915*Math.sin(g)+.02*Math.sin(2*g))*RAD,eps=(23.439-4e-7*n)*RAD,ra=Math.atan2(Math.cos(eps)*Math.sin(lam),Math.cos(lam)),dec=Math.asin(Math.sin(eps)*Math.sin(lam)),
+ ha=((18.697374558+24.06570982441908*n)%24*15+LON)*RAD-ra,la=LAT*RAD,el=Math.asin(Math.sin(la)*Math.sin(dec)+Math.cos(la)*Math.cos(dec)*Math.cos(ha)),az=Math.atan2(-Math.sin(ha),Math.tan(dec)*Math.cos(la)-Math.sin(la)*Math.cos(ha));return{el,az}};
+FX.sunAt=sunAt;
+const airmass=s=>{s=Math.max(s,0);return 1/(s+.15*Math.pow(93.885-Math.acos(s)/RAD,-1.253))};
+// single scattering through a uniform layer of air: the same sum the sky shader does, used here for the haze and light colours
+const atmo=(dy,mu,sy)=>{const pr=.0597*(1+mu*mu),g=.76,pmie=.0796*(1-g*g)/Math.pow(1+g*g-2*g*mu,1.5),s=HA*airmass(dy),a=HA*airmass(sy);return BR.map(b=>{const be=b+BM;return 1-Math.exp(-((b*pr+BM*pmie)/be*(1-Math.exp(-be*s))*Math.exp(-be*a)*30)*1.05)})};
+const SKYF=`uniform vec3 uSun,uCamP;varying vec3 vD;
+${FX.NOISE}
+const vec3 BR=vec3(5.8e-6,13.5e-6,33.1e-6);const float BM=5e-6;
+float am(float c){c=max(c,0.);return 1./(c+.15*pow(93.885-degrees(acos(c)),-1.253));}
+void main(){vec3 d=normalize(vD);float mu=dot(d,uSun),dy=max(d.y,0.);vec3 be=BR+BM,ext=exp(-be*8400.*am(dy)),sT=exp(-be*8400.*am(uSun.y));
+ float pr=.0597*(1.+mu*mu),g=.76,pm=.0796*(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5);
+ vec3 c=1.-exp(-((BR*pr+BM*pm)/be*(1.-ext)*sT*30.)*1.05);
+ c+=sT*(smoothstep(.99988,.99996,mu)*6.+pow(max(mu,0.),900.)*.5);
+ if(d.y>.015){vec2 xz=uCamP.xz+d.xz*(uCH/d.y);float dn=cloudD(xz);if(dn>.005){float l=cloudD(xz+uSun.xz*260.)+cloudD(xz+uSun.xz*620.),sh=exp(-1.1*l);
+   vec3 cc=mix(vec3(.50,.55,.63)*(.55+.45*uSun.y),sT*vec3(1.02,1.,.97),sh)+sT*pow(max(mu,0.),12.)*(1.-dn)*.35;c=mix(c,cc,dn*smoothstep(.015,.2,d.y)*.94);}}
+ gl_FragColor=vec4(c,1.);
+ #include <colorspace_fragment>
+}`;
+const POSTF=`uniform sampler2D tD;uniform vec3 uMB,uTint;uniform float uSat,uCon,uVig;varying vec2 vUv;
+float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+vec3 enc(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(.41666))-.055,step(.0031308,c));}
+void main(){vec3 c=texture2D(tD,vUv).rgb;
+ if(dot(uMB,uMB)>1e-7){vec2 dv=uMB.xy+(vUv-.5)*uMB.z;vec3 a=c;for(int i=1;i<6;i++){a+=texture2D(tD,vUv-dv*float(i)*.2).rgb;}c=a/6.;}   // smear along the way the camera moved this frame
+ c=enc(c);float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,uSat);c=mix(c,c*c*(3.-2.*c),uCon)*uTint;vec2 q=vUv-.5;c*=1.-uVig*dot(q,q);c+=(h(gl_FragCoord.xy)-.5)/255.;gl_FragColor=vec4(c,1.);}`;
+FX.init=(T_,rn_,sc_,light_,hemi_)=>{try{T=T_;rn=rn_;sc=sc_;light=light_;hemi=hemi_;V2=new T.Vector2();U.uWind.value=new T.Vector3();U.uSun.value=new T.Vector3(.35,.8,-.48).normalize();U.uSunC.value=new T.Color(1,1,1);U.uCO.value=new T.Vector2(3.1,7.7);U.uCov.value=new T.Vector2(.51,.61);U.uCT.value=cloudTex();if(!rn.capabilities.isWebGL2)return;
+ // sky dome
+ const old=sc.sky;dome=new T.Mesh(new T.SphereGeometry(4000,32,20),new T.ShaderMaterial({uniforms:Object.assign({uCamP:{value:new T.Vector3()}},U),vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:SKYF,side:T.BackSide,depthWrite:false,fog:false}));
+ dome.renderOrder=-9;dome.frustumCulled=false;if(old){dome.visible=old.visible;sc.remove(old)}sc.sky=dome;sc.add(dome);
+ // leaves on the wind: every leaf's path is worked out on the graphics chip from the clock, nothing is moved by hand
+ {const N=460,p=new Float32Array(N*3),a=new Float32Array(N*4);for(let i=0;i<N*3;i++)p[i]=Math.random();for(let i=0;i<N*4;i++)a[i]=Math.random();const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('aS',new T.BufferAttribute(a,4));
+  leaves=new T.Points(g,new T.ShaderMaterial({uniforms:{uT:U.uT,uWind:U.uWind,uSunC:U.uSunC,uCamP:dome.material.uniforms.uCamP,uPx:{value:600},uAmt:{value:.3}},transparent:true,depthWrite:false,
+   vertexShader:`attribute vec4 aS;uniform vec3 uWind,uCamP;uniform float uT,uPx,uAmt;varying float vA,vR,vC;void main(){vec3 B=vec3(70.,24.,70.),p=position*B;float s=.55+aS.x*.8;p.xz+=uWind.xz*uT*s;p.y-=uT*(.35+aS.y*.8);p.x+=sin(uT*(1.+aS.z*2.)+aS.w*6.28)*1.3;p.z+=cos(uT*(.8+aS.x*2.)+aS.y*6.28)*1.3;p=mod(p-uCamP+B*.5,B)-B*.5+uCamP;vec4 mv=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;float d=-mv.z;gl_PointSize=clamp(uPx*.075/d,1.5,20.)*(.6+aS.z*.8);vA=step(aS.w,uAmt)*smoothstep(34.,22.,d)*smoothstep(.9,2.6,d);vR=uT*(2.+aS.x*5.)+aS.w*40.;vC=aS.y;}`,
+   fragmentShader:`uniform vec3 uSunC;varying float vA,vR,vC;void main(){vec2 q=gl_PointCoord-.5;float c=cos(vR),s=sin(vR);q=vec2(c*q.x-s*q.y,s*q.x+c*q.y);float w=.07+.16*abs(cos(vR*.6));if(vA<.5||q.x*q.x/.23+q.y*q.y/(w*w)>1.)discard;gl_FragColor=vec4(mix(vec3(.30,.36,.17),vec3(.47,.36,.2),vC)*(.75+.5*uSunC),1.);\n#include <colorspace_fragment>\n}`}));leaves.frustumCulled=false;leaves.renderOrder=6;sc.add(leaves)}
+ // sand, dust, water and turf thrown up where the ball lands
+ {const N=180,g=new T.BufferGeometry(),f=(n)=>new T.BufferAttribute(new Float32Array(N*n),n);g.setAttribute('position',f(3));g.setAttribute('aV',f(3));g.setAttribute('aB',f(4));g.setAttribute('aC',f(3));for(let i=0;i<N;i++)g.attributes.aB.setXYZW(i,-99,1,1,1);
+  puffs=new T.Points(g,new T.ShaderMaterial({uniforms:{uT:U.uT,uWind:U.uWind,uPx:leaves.material.uniforms.uPx},transparent:true,depthWrite:false,
+   vertexShader:`attribute vec3 aV,aC;attribute vec4 aB;uniform vec3 uWind;uniform float uT,uPx;varying vec3 vC;varying float vA;void main(){float t=uT-aB.x,k=t/aB.y;vec3 p=position+aV*t*(1.-.35*k)+vec3(0.,-4.9*t*t*aB.z,0.);p.xz+=uWind.xz*t*(1.-aB.z)*.6;vec4 mv=viewMatrix*vec4(p,1.);gl_Position=(t<0.||k>1.)?vec4(0.,0.,2.,1.):projectionMatrix*mv;gl_PointSize=clamp(uPx*aB.w*(1.+k*(1.-aB.z)*3.)/-mv.z,1.,60.);vA=(1.-k)*(aB.z<.5?.55:1.);vC=aC;}`,
+   fragmentShader:`varying vec3 vC;varying float vA;void main(){vec2 q=gl_PointCoord-.5;float r=dot(q,q)*4.;if(r>1.)discard;gl_FragColor=vec4(vC,vA*(1.-r*r));\n#include <colorspace_fragment>\n}`}));puffs.frustumCulled=false;puffs.renderOrder=7;sc.add(puffs)}
+ // the finishing pass: grade, vignette, a touch of blur while the camera chases the ball
+ pm=new T.ShaderMaterial({uniforms:{tD:{value:null},uMB:{value:new T.Vector3()},uTint:{value:new T.Vector3(1,1,1)},uSat:{value:1.06},uCon:{value:.12},uVig:{value:.2}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:POSTF,depthTest:false,depthWrite:false});
+ ps=new T.Scene();const q=new T.Mesh(new T.PlaneGeometry(2,2),pm);q.frustumCulled=false;ps.add(q);pcam=new T.OrthographicCamera(-1,1,1,-1,0,1);
+ FX.ok=true;FX.env(1)}catch(e){FX.ok=false;console.warn('fx',e)}};
+// wind, sun and cloud for a hole at its tee time
+FX.env=h=>{if(!FX.ok)return;try{const S=APP.S,w=ENG.wind(h)||{dir:0,kmh:0},v=w.kmh/3.6,a=(w.dir+180)*RAD;env={wx:Math.sin(a)*v,wz:-Math.cos(a)*v,sp:v,rain:w.rain||0};U.uWind.value.set(env.wx,v,env.wz);
+ const date=/^\d{4}-\d\d-\d\d/.test(S.date||'')?S.date.slice(0,10):new Date().toISOString().slice(0,10);let s=sunAt(date,ENG.when(h));if(!(s.el>9*RAD))s=sunAt(date,600);if(!(s.el>9*RAD))s={el:.7,az:1};
+ U.uSun.value.set(Math.sin(s.az)*Math.cos(s.el),Math.sin(s.el),-Math.cos(s.az)*Math.cos(s.el));const m=airmass(Math.sin(s.el)),tr=BR.map(b=>Math.exp(-(b+BM)*HA*m)),k=.55+.45*Math.sin(s.el);U.uSunC.value.setRGB(tr[0],tr[1],tr[2]);
+ if(light){light.position.copy(U.uSun.value).multiplyScalar(600);light.color.setRGB(tr[0]/tr[0],tr[1]/tr[0],tr[2]/tr[0]);light.intensity=2.6*(.6+.4*k)}
+ const hz=[0,1].map(i=>atmo(.035,i?.55:-.35,Math.sin(s.el))),hc=[0,1,2].map(i=>(hz[0][i]+hz[1][i])/2);if(sc.fog)sc.fog.color.setRGB(hc[0],hc[1],hc[2]);if(sc.background&&sc.background.isColor)sc.background.setRGB(hc[0],hc[1],hc[2]);
+ if(hemi){const z=atmo(1,Math.sin(s.el),Math.sin(s.el));hemi.color.setRGB(.72+z[0]*.5,.76+z[1]*.5,.78+z[2]*.5)}
+ const cov=cl(.2+env.rain/100*.7,.1,.9),t=.63-(cov-.5)*.42;U.uCov.value.set(t/1.35,(t+.15)/1.35);U.uCSh.value=.24;
+ const warm=cl(1-Math.sin(s.el)/.5,0,1);pm.uniforms.uTint.value.set(1+.045*warm,1,1-.07*warm);leaves.material.uniforms.uAmt.value=cl(v/9,.06,1);FX.sun=s}catch(e){console.warn('fx env',e)}};
+FX.fy=d=>FX.ok&&env.sp>.4?Math.atan2(-env.wz,env.wx):d;
+// the flag: hangs when calm, stands out and ripples down the wind when it blows
+FX.flag=g=>{if(!FX.ok||!g.fl)return;const f=g.fl;f.geometry.dispose();f.geometry=new T.PlaneGeometry(1.9,1.2,14,6);f.material.onBeforeCompile=s=>{s.uniforms.uT=U.uT;s.uniforms.uWind=U.uWind;s.vertexShader='uniform float uT;uniform vec3 uWind;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat fx=(position.x+.95)/1.9,fa=uWind.y;transformed.z+=sin(fx*7.-uT*(4.+fa*1.3)+position.y*2.)*fx*(.04+.03*min(fa,8.));transformed.y-=fx*fx*max(0.,.95-fa*.24);transformed.x-=fx*max(0.,.5-fa*.13);')};f.material.needsUpdate=true};
+// close-up relief for the ground: the normal maps that go with the five detail tiles
+FX.maps=done=>{if(!FX.ok||U.uN0.value||FX.mapsOn)return;FX.mapsOn=1;let n=0;for(let i=0;i<1;i++)(async()=>{const b=await(await fetch('gn.jpg')).blob(),im=new Image();im.src=URL.createObjectURL(b);await im.decode();const x=new T.Texture(im);x.wrapS=x.wrapT=T.RepeatWrapping;x.colorSpace=T.NoColorSpace;x.anisotropy=Math.min(4,rn.capabilities.getMaxAnisotropy());x.needsUpdate=true;U['uN'+i].value=x;if(++n==1){U.uNK.value=1;done&&done()}})().catch(()=>{})};
+// Hex tiling (Heitz and Neyret, in Mikkelsen's practical form): the ground grain is read three times from randomly shifted copies and blended,
+// so a small scanned patch can cover the course without the eye finding the repeat
+FX.HEX=`vec2 hx2(vec2 p){return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453);}
+vec3 hexT(sampler2D t,vec2 uv){vec2 dx=dFdx(uv),dy=dFdy(uv),sk=mat2(1.,0.,-.57735027,1.15470054)*uv*2.2,b=floor(sk),f=fract(sk);float tz=1.-f.x-f.y;vec2 a1,a2,a3;vec3 w;
+ if(tz>0.){w=vec3(tz,f.y,f.x);a1=b;a2=b+vec2(0.,1.);a3=b+vec2(1.,0.);}else{w=vec3(-tz,1.-f.y,1.-f.x);a1=b+vec2(1.);a2=b+vec2(1.,0.);a3=b+vec2(0.,1.);}
+ w=w*w*w;w/=w.x+w.y+w.z;return (textureGrad(t,uv+hx2(a1),dx,dy).rgb*w.x+textureGrad(t,uv+hx2(a2),dx,dy).rgb*w.y+textureGrad(t,uv+hx2(a3),dx,dy).rgb*w.z-.5)*1.5+.5;}
+`;
+// ---- things built from the course data: tree shadows and grass ----
+// The 2011 photo carries its own shadows. Matching them against the lidar canopy puts that flight at about 11:20 am: sun 61 degrees up, bearing 46.
+// So the ground is relit: the old shadow is lifted where the canopy says it fell, and a new one is laid where today's sun puts it.
+FX.SHADE=`{float gdS=distance(vGW,cameraPosition);if(uTS>0.&&gdS<260.){vec2 sd=normalize(uSun.xz+vec2(1e-5));float tn=uSun.y/max(.05,length(uSun.xz)),sn=0.;
+ for(int i=0;i<8;i++){float s=1.5+float(i*i)*.62+float(i)*.1;vec2 w=vGW.xz+sd*s;vec4 c=texture2D(uCan,vec2((w.x+300.5)/600.,(560.5-w.y)/1120.));float rh=s*tn;sn=max(sn,clamp((c.r*63.75-rh)/2.5,0.,1.)*step(c.g*63.75,rh+1.));}
+ float so=texture2D(uCan,vec2((vGW.x+300.5)/600.,(560.5-vGW.z)/1120.)).b;diffuseColor.rgb*=mix(1.,(1.-.38*sn)/(1.-.3*so),(1.-smoothstep(180.,260.,gdS))*uTS);}}`;
+FX.world=(E,cls,redraw)=>{if(!FX.ok||FX.wd)return;FX.wd=1;try{const{TH,TB,GW,GH,GZ}=E._,d=new Uint8Array(GW*GH*4),el=61*RAD,az=46*RAD,sx=Math.sin(az),sy=Math.cos(az),tn=Math.tan(el),SS=[1.5,3,5,8,12,17,23,31];
+ for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const k=j*GW+i;let m=0;for(const s of SS){const x=Math.round(i+sx*s),y=Math.round(j+sy*s);if(x<0||y<0||x>=GW||y>=GH)continue;const q=y*GW+x,v=(TH[q]-s*tn)/2.5;if(v>m&&TB[q]<s*tn+1)m=v}d[k*4]=Math.min(255,TH[k]*4);d[k*4+1]=Math.min(255,TB[k]*4);d[k*4+2]=Math.min(1,m)*255;d[k*4+3]=255}
+ const ct=new T.DataTexture(d,GW,GH,T.RGBAFormat);ct.magFilter=ct.minFilter=T.LinearFilter;ct.needsUpdate=true;U.uCan.value=ct;U.uTS.value=1;
+ const ht=new T.DataTexture(GZ,GW,GH,T.RedFormat,T.FloatType);ht.magFilter=ht.minFilter=T.NearestFilter;ht.needsUpdate=true;
+ // grass in the rough: 42,000 blades in a 26 m tile that stays put in the world and wraps round the camera. Each blade takes the colour of the photo under it
+ const N=42000,TILE=26,p=new Float32Array(N*9),r=new Float32Array(N*9);for(let i=0;i<N;i++){const x=Math.random()*TILE,z=Math.random()*TILE,a=Math.random(),b=Math.random(),c=Math.random();for(let v=0;v<3;v++){p.set([x,v,z],i*9+v*3);r.set([a,b,c],i*9+v*3)}}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('aR',new T.BufferAttribute(r,3));
+ const m=new T.ShaderMaterial({uniforms:{uH:{value:ht},uCls:cls,uTint:{value:null},uCamP:dome.material.uniforms.uCamP,uWind:U.uWind,uT:U.uT,uSun:U.uSun,uSunC:U.uSunC},side:T.DoubleSide,
+  vertexShader:`uniform sampler2D uH,uCls,uTint;uniform vec3 uCamP,uWind,uSun,uSunC;uniform float uT;attribute vec3 aR;varying vec3 vC;
+float gh(vec2 w){vec2 f=vec2(w.x+300.,560.-w.y),i=floor(f),t=f-i;ivec2 q=ivec2(clamp(i,vec2(0.),vec2(598.,1118.)));float a=texelFetch(uH,q,0).r,b=texelFetch(uH,q+ivec2(1,0),0).r,c=texelFetch(uH,q+ivec2(0,1),0).r,d=texelFetch(uH,q+ivec2(1,1),0).r;return mix(mix(a,b,t.x),mix(c,d,t.x),t.y);}
+void main(){const float TILE=26.;vec2 w=uCamP.xz+mod(position.xz-uCamP.xz+TILE*.5,TILE)-TILE*.5;float d=distance(w,uCamP.xz);vec2 uv=vec2((w.x+300.5)/600.,(560.5-w.y)/1120.);vec4 c=texture2D(uCls,uv);
+ float k=clamp(1.-c.r-c.g-c.b-c.a,0.,1.)*smoothstep(TILE*.5,TILE*.5-5.,d)*smoothstep(.5,1.4,d),hh=(.06+.17*aR.x*aR.x)*k,an=aR.y*6.283;vec2 sd=vec2(cos(an),sin(an))*(.011+.012*aR.z);vec3 p=vec3(w.x,gh(w)-.01,w.y);
+ if(position.y<.5)p.xz-=sd;else if(position.y<1.5)p.xz+=sd;else{p.y+=hh;float ph=dot(w,vec2(.7,.9))+aR.z*6.;p.xz+=(uWind.xz*(.014+.01*sin(uT*2.6+ph))+vec2(cos(an*1.7),sin(an*1.7))*.25+uWind.y*.012*vec2(sin(uT*7.+ph*3.),cos(uT*6.+ph*2.)))*hh;}
+ vC=texture2D(uTint,uv).rgb*(position.y>1.5?1.22+.2*aR.z:.72)*(.8+.25*uSunC);gl_Position=k<.03?vec4(0.,0.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.);}`,
+  fragmentShader:`varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.);\n#include <colorspace_fragment>\n}`});
+ grass=new T.Mesh(g,m);grass.frustumCulled=false;grass.visible=false;sc.add(grass);
+ (async()=>{const b=await(await fetch('tint.jpg')).blob(),im=new Image();im.src=URL.createObjectURL(b);await im.decode();const x=new T.Texture(im);x.colorSpace=T.SRGBColorSpace;x.magFilter=x.minFilter=T.LinearFilter;x.generateMipmaps=false;x.needsUpdate=true;m.uniforms.uTint.value=x;grass.ready=1;redraw&&redraw()})().catch(()=>{});redraw&&redraw()}catch(e){console.warn('fx world',e)}};
+const KIND={sand:[30,[.86,.78,.6],4.6,1,.05,.9],bare:[18,[.62,.5,.38],1.6,.12,.16,1.7],water:[34,[.9,.95,1],5.4,1,.045,1],fairway:[10,[.3,.38,.16],2.4,1,.04,.7],rough:[12,[.33,.38,.18],2.6,1,.045,.7],tee:[8,[.3,.38,.16],2.2,1,.04,.6]};
+FX.puff=(kind,p,dir)=>{const K=KIND[kind];if(!FX.ok||!K||!p)return;const g=puffs.geometry.attributes,N=g.aB.count;for(let i=0;i<K[0];i++){const k=pn++%N,a=Math.random()*6.283,r=Math.random(),up=K[2]*(.45+.55*Math.random()),sp=K[2]*.35*r;g.position.setXYZ(k,p.x,p.y+.05,p.z);g.aV.setXYZ(k,Math.cos(a)*sp+(dir?dir.x*K[2]*.5:0),up*K[3]+(1-K[3])*.6,Math.sin(a)*sp+(dir?dir.z*K[2]*.5:0));g.aB.setXYZW(k,U.uT.value,K[5]*(.6+.4*Math.random()),K[3],K[4]*(.6+.8*Math.random()));const s=.8+.4*Math.random();g.aC.setXYZ(k,K[1][0]*s,K[1][1]*s,K[1][2]*s)}for(const k of['position','aV','aB','aC'])g[k].needsUpdate=true};
+// advance the clock. Returns true when the picture should be drawn again (about 30 times a second)
+FX.tick=now=>{if(!FX.ok||(window.APP&&APP.S.fx===false))return false;{const d=Math.min(2000,now-seen);seen=now;beat=beat*.85+d*.15;gap=beat>45?cl(beat*6,200,1600):33;if(beat>240){hold=now+20000;beat=60;holds++}if(now-perfAt>15000&&now>hold){if(perfAt){try{const gl=rn.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info'),P={fps:Math.round(1000/beat),holds,dpr:+rn.getPixelRatio().toFixed(2),w:innerWidth,h:innerHeight,gpu:x?String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)).slice(0,60):'',at:new Date().toISOString().slice(0,16)},o=APP.S.perf;if(!o||Math.abs(o.fps-P.fps)>4||o.holds!=P.holds){APP.S.perf=P;APP.save()}}catch(e){}}perfAt=now}}if(now<hold||now-last<gap)return false;const dt=Math.min(.1,(now-last)/1000);last=now;U.uT.value+=dt;U.uCO.value.x-=env.wx*2.4*dt/U.uCS.value;U.uCO.value.y-=env.wz*2.4*dt/U.uCS.value;return true};
+FX.render=(r,s,c)=>{if(!FX.ok){r.render(s,c);return}const t0=performance.now();try{dome.position.copy(c.position);dome.material.uniforms.uCamP.value.copy(c.position);r.getDrawingBufferSize(V2);leaves.material.uniforms.uPx.value=V2.y*c.projectionMatrix.elements[5]*.5;leaves.visible=puffs.visible=!(window.APP&&APP.S.fx===false);if(grass)grass.visible=!!grass.ready&&dome.visible&&c.position.y-ENG.gz(c.position.x,-c.position.z)<45;
+ if(!FX.post||!leaves.visible){r.render(s,c);cost=cost*.8+(performance.now()-t0)*.2;FX.ms=cost;return}if(!rt||rt.width!=V2.x||rt.height!=V2.y){if(rt)rt.dispose();rt=new T.WebGLRenderTarget(V2.x,V2.y,{samples:r.getPixelRatio()>1.5?2:4});rt.texture.colorSpace=T.SRGBColorSpace;pm.uniforms.tD.value=rt.texture}
+ r.setRenderTarget(rt);r.render(s,c);r.setRenderTarget(null);r.render(ps,pcam);cost=cost*.8+(performance.now()-t0)*.2;FX.ms=cost}catch(e){console.warn('fx render',e);FX.post=false;r.setRenderTarget(null);r.render(s,c)}};
+FX.dbg=()=>({grass:grass&&[!!grass.ready,grass.visible],ts:U.uTS.value});
+window.FX=FX})();
