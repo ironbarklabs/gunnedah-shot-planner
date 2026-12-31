@@ -75,7 +75,7 @@ function thin(now,force){const tr=K.trees,n=C.trees.length;tr.fd??=new Float32Ar
   // the colours are on the ground, so the leaf thins out to let them through
   if(APP.S.view=='heat')for(let i=0;i<n;i++)G[i]=Math.min(G[i],.22)}
  let ch=false;for(let i=0;i<n;i++){const d=G[i]-F[i];if(Math.abs(d)>.004){F[i]+=Math.abs(d)<.03?d:d*.16;ch=true}}
- if(ch||force){for(const im of tr.children){const A=im.geometry.attributes.aFade;im.Bl.forEach((b,i)=>A.array[i]=F[b[6]]);A.needsUpdate=true}}return ch||now-calm<=200||key!=fadeK}
+ if(ch||force){for(const im of tr.children){const A=im.geometry.attributes.aFade,a=A.array;let up=false;im.Bl.forEach((b,i)=>{const v=F[b[6]];if(Math.abs(a[i]-v)>1e-4){a[i]=v;up=true}});if(up)A.needsUpdate=true}}return ch||now-calm<=200||key!=fadeK}
 // ---------- frame loop ----------
 function size(){const w=box.clientWidth,h=box.clientHeight;if(!w||!h||w==W&&h==H)return;const f=W&&Math.abs(w/h-W/H)>.12;W=w;H=h;K.cam.clearViewOffset();K.rn.setSize(w,h,false);RES.value=new T.Vector2(w/2,h/2);dirty=2;if(f&&c&&desc)goTo(view(0),6)}
 function tick(now){const dt=Math.min(.05,(now-last)/1000||.016);{const d=now-last;if(!P3.lock&&dirty>0&&d<400){slow=slow*.92+d*.08;if(slow>34&&++late>30&&K.rn.getPixelRatio()>1.05){K.rn.setPixelRatio(Math.max(1,K.rn.getPixelRatio()*.8));W=0;late=0;slow=20}}else if(d>=400)slow=20}last=now;if(!on||!desc)return;size();if(K.wake()){dirty=2;tint();if(!K.trees.fd)thin(now,true)}
