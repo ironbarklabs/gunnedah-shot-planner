@@ -57,12 +57,13 @@ E.ZONES=[[0,0,'middle'],[-1,-1,'front left'],[-1,0,'front'],[-1,1,'front right']
 E.gext=h=>{const H=HO[h],t=dir(H.m||H.t,H.g),s=Math.sin(t),c=Math.cos(t);let a0=0,a1=0,c0=0,c1=0;for(const p of E.greenPts(h)){const dx=p[0]-H.g[0],dy=p[1]-H.g[1],al=dx*s+dy*c,ac=dx*c-dy*s;a0=Math.min(a0,al);a1=Math.max(a1,al);c0=Math.min(c0,ac);c1=Math.max(c1,ac)}return[a0,a1,c0,c1]};
 E.pinAt=(h,z,n=5)=>{const[a0,a1,c0,c1]=E.gext(h),[za,zc]=E.ZONES[z],r=v=>Math.round(v*10)/10;return z?[r(za<0?Math.min(-1.5,a0+n):za>0?Math.max(1.5,a1-n):0),r(zc<0?Math.min(-1.5,c0+n):zc>0?Math.max(1.5,c1-n):0)]:0};
 E.pinZone=h=>{const v=S.pin[h],o=Array.isArray(v)?v:[+(v||0),0],a=o[0]<-1?-1:o[0]>1?1:0,c=o[1]<-1?-1:o[1]>1?1:0;return E.ZONES.findIndex(z=>z[0]==a&&z[1]==c)};
+E.pinFrom=(h,p)=>{if(!E.onG(h,p))return null;const H=HO[h],t=dir(H.m||H.t,H.g),dx=p[0]-H.g[0],dy=p[1]-H.g[1],r=v=>Math.round(v*10)/10;return[r(dx*Math.sin(t)+dy*Math.cos(t)),r(dx*Math.cos(t)-dy*Math.sin(t))]};
 E.pinName=h=>{const p=E.pin(h);return`${E.ZONES[E.pinZone(h)][2]}, ${Math.max(3,Math.round(-pd(E.greenPts(h),p[0],p[1])))} m from the edge`};
 E.sheet=seed=>{let z=seed|0||1;const rn=()=>{z=z+0x6D2B79F5|0;let t=Math.imul(z^z>>>15,1|z);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rn()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a},dep=sh([-1,-1,-1,-1,-1,-1,0,0,0,0,0,0,1,1,1,1,1,1]),sid=sh([-1,-1,-1,-1,-1,-1,0,0,0,0,0,0,1,1,1,1,1,1]),o={};for(let h=1;h<=18;h++){const k=E.ZONES.findIndex(q=>q[0]==dep[h-1]&&q[1]==sid[h-1]),v=E.pinAt(h,k,[4.5,6.5,9][Math.floor(rn()*3)]);if(v)o[h]=v}return o};
-// How hard to go at a flag, the way a tour yardage book marks it. The shot pattern is taken as 8% of the distance either side (more on a wild day):
+// How hard to go at a flag, the way a tour yardage book marks it. The shot pattern is the club's own measured sideways spread, scaled to the distance (more on a wild day):
 // green when the flag has that much green round it, amber at a bit over half, red inside that. The aim is the plan's own where it worked one out
 E.aimNote=(h,l)=>{const pin=E.pin(h);if(!l.fin)return{lt:'',text:`Leaves ${Math.round(D(l.b,pin))} m in`};
- const P=E.greenPts(h),edge=Math.max(0,-pd(P,pin[0],pin[1])),sp=Math.max(4,.08*l.d*(S.spr||1)),lt=edge>=sp?'green':edge>=sp*.55?'amber':'red',t=dir(l.a,pin),g=HO[h].g,k=lt=='green'?0:lt=='amber'?.5:1;
+ const P=E.greenPts(h),edge=Math.max(0,-pd(P,pin[0],pin[1])),sp=Math.max(3,(l.c.sd?l.c.sd*Math.min(1.15,l.d/Math.max(40,l.c.c)):.08*l.d)*(S.spr||1)),lt=edge>=sp?'green':edge>=sp*.55?'amber':'red',t=dir(l.a,pin),g=HO[h].g,k=lt=='green'?0:lt=='amber'?.5:1;
  const aim=l.aim||[pin[0]+(g[0]-pin[0])*k,pin[1]+(g[1]-pin[1])*k],dx=aim[0]-pin[0],dy=aim[1]-pin[1],al=dx*Math.sin(t)+dy*Math.cos(t),ac=dx*Math.cos(t)-dy*Math.sin(t),q=[];
  if(Math.abs(ac)>=1.5)q.push(`${Math.round(Math.abs(ac))} m ${ac>0?'right':'left'}`);if(Math.abs(al)>=1.5)q.push(`${Math.round(Math.abs(al))} m ${al>0?'long':'short'}`);
  return{lt,edge,aim,text:`${lt=='green'?'Green light':lt=='amber'?'Amber':'Red'}: ${q.length?`aim ${q.join(' and ')} of the flag`:lt=='green'?'go at the flag':'the flag is the aim, nothing nearer the middle is safer'}`}};
@@ -71,14 +72,20 @@ E.book=h=>{const L=E.legs(h),f=L[L.length-1],n=E.aimNote(h,f);return{tee:L[0].c.
 // A camera path along a line of points that keeps out of the trees. Every 6 m it may step up to 21 m sideways into open sky, and where there is
 // none it climbs over the crown with 2.5 m to spare. Heights are above the ground: low behind the start, up to a cruise, down again at the end
 E.flyNeed=(x,y,r=3)=>{let m=0;for(let b=-r;b<=r;b+=1.5)for(let a=-r;a<=r;a+=1.5){const k=idx(x+a,y+b);if(k<0)continue;if(TH[k]>m)m=TH[k];if(m<7&&at(x+a,y+b)==1)m=7}return m};
+// is a point h metres up in among leaves: under the crown's top and above its underside
+E.inLeaf=(x,y,h,r=1.5)=>{for(let b=-r;b<=r;b+=.75)for(let a=-r;a<=r;a+=.75){const k=idx(x+a,y+b);if(k>=0&&TH[k]&&h<TH[k]+1&&h>TB[k]-.6)return true}return E.tkNear?E.tkNear(x,y,.9)>=0:false};
 E.flyRoute=(P,o={})=>{const ds=6,Q=[];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],n=Math.max(1,Math.round(D(a,b)/ds)),t=dir(a,b);for(let k=0;k<n;k++)Q.push({p:[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n],t})}Q.push({p:P[P.length-1],t:Q[Q.length-1].t});
  const n=Q.length,h0=o.h0??2.3,h1=o.h1??6,cr=o.cruise??11,Ln=(n-1)*ds,e=x=>x*x*(3-2*x),hT=k=>{const s=k*ds;return Math.min(h0+(cr-h0)*e(Math.min(1,s/50)),h1+(cr-h1)*e(Math.min(1,(Ln-s)/60)))},O=[];for(let v=-21;v<=21;v+=3)O.push(v);
  const need=Q.map(q=>O.map(v=>{const w=pt(q.p,q.t,0,v);return E.flyNeed(w[0],w[1])})),cost=[],from=[];
- for(let k=0;k<n;k++){cost.push([]);from.push([]);const ht=hT(k),lock=k<2||k>=n-2;for(let j=0;j<O.length;j++){const nd=need[k][j];let c=Math.abs(O[j]-(o.side||0))*.12+(!lock&&nd&&nd+2.5>ht?5+(nd+2.5-ht)*.7:0)+(lock&&O[j]?1e6:0);if(k){let b=1e18,bi=0;for(let i=0;i<O.length;i++){const v=cost[k-1][i]+((O[j]-O[i])/3)**2*.9;if(v<b){b=v;bi=i}}c+=b;from[k][j]=bi}cost[k][j]=c}}
+ for(let k=0;k<n;k++){cost.push([]);from.push([]);const ht=hT(k),lock=k<2||k>=n-2;for(let j=0;j<O.length;j++){const nd=need[k][j];let c=Math.abs(O[j]-(o.side||0))*.12+(!lock&&nd&&nd+2.5>ht?5+(nd+2.5-ht)*.7:0);if(lock){const w=pt(Q[k].p,Q[k].t,0,O[j]);c=Math.abs(O[j])*1.2+(E.inLeaf(w[0],w[1],ht)?60:0)}if(k){let b=1e18,bi=0;for(let i=0;i<O.length;i++){const v=cost[k-1][i]+((O[j]-O[i])/3)**2*.9;if(v<b){b=v;bi=i}}c+=b;from[k][j]=bi}cost[k][j]=c}}
  let j=cost[n-1].indexOf(Math.min(...cost[n-1]));const pick=[];for(let k=n-1;k>=0;k--){pick[k]=j;if(k)j=from[k][j]}
  const out=Q.map((q,k)=>{const w=pt(q.p,q.t,0,O[pick[k]]),nd=need[k][pick[k]],lock=k<2||k>=n-2;return[w[0],w[1],Math.max(hT(k),!lock&&nd?nd+2.5:0)]});
- for(let k=n-3;k>=2;k--)out[k][2]=Math.max(out[k][2],out[k+1][2]-ds*.55);for(let k=3;k<n-2;k++)out[k][2]=Math.max(out[k][2],out[k-1][2]-ds*.55);return out};
+ for(let k=n-3;k>=2;k--)out[k][2]=Math.max(out[k][2],out[k+1][2]-ds*.55);for(let k=3;k<n-2;k++)out[k][2]=Math.max(out[k][2],out[k-1][2]-ds*.55);
+ // last check, span by span: where the path would still brush leaves, do the climbing a span earlier, over open ground
+ for(let it=0;it<5;it++){let ch=false;for(let k=0;k<n-1;k++){const a=out[k],b=out[k+1];for(let f=0;f<=1;f+=.25)if(E.inLeaf(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f,.8)){const m=Math.max(a[2],b[2]);if(a[2]<m)a[2]=m;else if(b[2]<m)b[2]=m;else a[2]=b[2]=m+2.5;ch=true;break}}if(!ch)break}
+ return out};
 // the least room the path leaves above the trees, for checking
+E.flyIn=R=>{let n=0;for(let k=0;k<R.length-1;k++)for(let f=0;f<1;f+=.25){const a=R[k],b=R[k+1];if(E.inLeaf(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f,.8))n++}return n};
 E.flyGap=R=>{let m=99;for(let k=2;k<R.length-3;k++)for(let f=0;f<1;f+=.34){const a=R[k],b=R[k+1],x=a[0]+(b[0]-a[0])*f,y=a[1]+(b[1]-a[1])*f,h=a[2]+(b[2]-a[2])*f,nd=E.flyNeed(x,y,2);if(nd)m=Math.min(m,h-nd)}return m};
 // the putting surface as traced, or the old oval where there is no trace
 // sixteen points round the edge that can be dragged; the edge is a smooth curve through them

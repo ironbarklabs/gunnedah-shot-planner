@@ -77,6 +77,7 @@ function groundDetail(){if(GX.uCls.value)return;const W=600,H=1120,d=new Uint8Ar
  for(const P of C.dams){const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);for(let y=Math.floor(Math.min(...ys))-1;y<=Math.max(...ys)+1;y++)for(let x=Math.floor(Math.min(...xs))-1;x<=Math.max(...xs)+1;x++)if(E.pd(P,x,y)<.6){const k=((y+560)*W+x+300)*4;d[k]=d[k+1]=d[k+3]=0;d[k+2]=255}}
  // no grass grows through the streets and footpaths
  if(window.STREETS)for(const r of[...STREETS.roads,...STREETS.paths]){const P=r.p,w=r.w/2+.4;for(let i=0;i+3<P.length;i+=2){const L=Math.hypot(P[i+2]-P[i],P[i+3]-P[i+1]),n=Math.ceil(L);for(let s=0;s<=n;s++){const cx=P[i]+(P[i+2]-P[i])*s/n,cy=P[i+1]+(P[i+3]-P[i+1])*s/n;for(let y=Math.floor(cy-w);y<=cy+w;y++)for(let x=Math.floor(cx-w);x<=cx+w;x++){const X2=x+300,Y2=y+560;if(X2<0||Y2<0||X2>=W||Y2>=H||Math.hypot(x+.5-cx,y+.5-cy)>w)continue;const k=(Y2*W+X2)*4;d[k]=d[k+1]=d[k+3]=0;d[k+2]=255}}}}
+ if(window.STREETS)for(const f of STREETS.fil||[])for(let i=0;i<f.a.length;i+=2)for(const u of[.35,.7,1]){const cx=f.c[0]+(f.a[i]-f.c[0])*u,cy=f.c[1]+(f.a[i+1]-f.c[1])*u;for(let y=Math.floor(cy-1.2);y<=cy+1.2;y++)for(let x=Math.floor(cx-1.2);x<=cx+1.2;x++){const X2=x+300,Y2=y+560;if(X2<0||Y2<0||X2>=W||Y2>=H)continue;const k=(Y2*W+X2)*4;d[k]=d[k+1]=d[k+3]=0;d[k+2]=255}}
  // tee blocks are mown like fairway
  if(C.tees)for(let h=1;h<19;h++)C.tees[h].forEach(b=>{const t=dir(b,HO[h].m||HO[h].g);for(let f=-4;f<=4;f+=.5)for(let s=-b[2]-.5;s<=b[2]+.5;s+=.5){const p=E.pt(b,t,f,s),k=((Math.round(p[1])+560)*W+Math.round(p[0])+300)*4;d[k]=255;d[k+1]=d[k+2]=d[k+3]=0}});
  const t=new T.DataTexture(d,W,H,T.RGBAFormat);t.magFilter=t.minFilter=T.LinearFilter;t.needsUpdate=true;GX.uCls.value=t;let n=0;
@@ -273,7 +274,7 @@ let tourAll=false;
 function watch(){const h=A().h,L=E.legs(h);clearTrace();let i=0;
  const next=()=>{if(camMode!='plan')return;
   if(i>=L.length){const x=E.plan(h).ex;say('That is the plan',x?.v?`Expect ${x.v.toFixed(1)} on this par ${HO[h].p}`:'Now play it');setTimeout(()=>{if(camMode!='plan')return;if(tourAll&&h<18)APP.jump(h+1);else{tourAll=false;setCam('tee')}},1900);return}
-  const l=L[i++],p=pin(),fb=E.gfb(h,l.a),dp=D(l.a,p),nt=E.aimNote(h,l),s0=i==1&&!A().ball[h]?flyStart(l.a,l.t):E.pt(l.a,l.t,-8,0),e0=l.fin?E.pt(p,l.t,-Math.min(16,l.d*.4),0):E.pt(l.b,dir(l.b,p),-8,0);
+  const l=L[i++],p=pin(),fb=E.gfb(h,l.a),dp=D(l.a,p),nt=E.aimNote(h,l),s0=flyStart(l.a,l.t),e0=l.fin?E.pt(p,l.t,-Math.min(16,l.d*.4),0):flyStart(l.b,L[i]?L[i].t:dir(l.b,p));
   say(`${i}. ${l.c.n}, ${Math.round(l.d)} m${Math.abs(l.pl-l.d)>=3?`, plays ${Math.round(l.pl)}`:''}`,(l.fin||dp<260?`Front ${Math.round(fb[0])}, flag ${Math.round(dp)}, back ${Math.round(fb[2])}. `:'')+nt.text+(l.ti&&l.ti.gap<9&&l.ti.gap>=0?`. Clears the ${Math.round(l.ti.T)} m tree by ${Math.max(1,Math.round(l.ti.gap))} m`:''));
   const t=thread(l.P=path(l));if(t){sc.add(t);trace.push(t)}
   const cu=flyCurve([s0,e0],{h0:2.5,h1:l.fin?4.5:2.6,cruise:Math.min(11,3+l.d*.06)}),len=cu.getLength();anim=null;goal.p=cu.getPointAt(0);goal.l=vg(...E.pt(l.a,l.t,Math.min(70,l.d),0),1);dirty=2;
