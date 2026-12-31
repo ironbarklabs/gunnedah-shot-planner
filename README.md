@@ -8,7 +8,12 @@ Run it locally: `python -m http.server 8080` in this folder, then open http://lo
 
 ## Sim mode: play it from a launch monitor
 
-Press Shift+R on the page (or open it with `#sim`) for Sim mode. A web page cannot listen for a launch monitor by itself, so a small Windows helper does it: `gunnedah-sim-helper.zip`, linked from the Sim panel. It listens on port 921 for any connector that speaks GSPro's Open Connect format, and also reads Emancipator Connector+'s shot history file. It answers only the PC it runs on and this page, and sends nothing to the internet. Tested with simulated connectors.
+Press Shift+R on the page (or open it with `#sim`) for Sim mode. Two ways to get shots in:
+
+- **No helper:** run [MLM2PRO Connector v2](https://github.com/Duwaynef/MLM2PRO-BT-APP) on the same PC and turn on its Phone & Tablet Page (port 8099). This page reads its read-only shot feed directly.
+- **With Emancipator Connector+:** a web page cannot listen for it, so a small Windows helper does: `gunnedah-sim-helper.zip`, linked from the Sim panel.
+
+The helper listens on port 921 for any connector that speaks GSPro's Open Connect format, and also reads Emancipator Connector+'s shot history file. It answers only the PC it runs on and this page, and sends nothing to the internet. Both ways are tested with simulated connectors only.
 
 ## Credits
 
