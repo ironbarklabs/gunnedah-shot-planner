@@ -19,6 +19,7 @@ The helper listens on port 921 for any connector that speaks GSPro's Open Connec
 
 - Aerial photo, ground heights and lidar: State of New South Wales (Spatial Services), CC BY
 - Dams and boundary: OpenStreetMap contributors, ODbL
+- Streets and footpaths around the course: OpenStreetMap contributors, ODbL, moved onto the bitumen in the air photo
 - Ground textures: ambientCG Grass004 and TerraBrush demo set, CC0
 - Forecast: open-meteo.com
 - 3D: three.js r160, MIT

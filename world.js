@@ -63,12 +63,53 @@ function club(){const a=-46.5*RAD,O=[200,425],co=Math.cos(a),si=Math.sin(a),at=(
  inst('cart',[0,1,2,3].map(i=>({p:at(-34+i*2.2,-13),r:a+Math.PI/2+.05*i})));own=inst('cart',[{p:[0,0]}])}
 // your cart parks near the tee you are playing, off to the side and clear of the line
 function cart(h){if(!own)return;const H=C.holes[h],b=C.tees[h][APP.S.tee]||C.tees[h][1],t=dir(b,H.m||H.g);for(const f of[-4,-7,0,-10])for(const o of[4.5,6.5,9])for(const s of[1,-1]){const p=E.pt(b,t,f,s*(b[2]+o));if(!open(p[0],p[1],1.6)||(G.seats||[]).some(q=>D(q.p,p)<3))continue;const m=M4();m.compose(vg(p[0],p[1],0),new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI/2-t+s*.25),new T.Vector3(1,1,1));own.setMatrixAt(0,m);own.instanceMatrix.needsUpdate=true;return}}
+// ---------- streets, footpaths, the boundary fence, poles, street signs and the big golf ball ----------
+// Street lines are OpenStreetMap's, moved onto the bitumen in the air photo. The fence is the black chain-wire one seen from the street on all four sides
+const solid=(g,c)=>{const n=g.attributes.position.count,K=new Float32Array(n*3);for(let i=0;i<n;i++)K.set(c,i*3);g.setAttribute('color',new T.BufferAttribute(K,3));return g};
+function streets(){const X=window.STREETS;if(!X)return;
+ const seg=(P,st)=>{const o=[];for(let i=0;i+3<P.length;i+=2){const ax=P[i],ay=P[i+1],bx=P[i+2],by=P[i+3],n=Math.max(1,Math.round(Math.hypot(bx-ax,by-ay)/st));for(let k=0;k<n;k++)o.push([ax+(bx-ax)*k/n,ay+(by-ay)*k/n])}o.push([P[P.length-2],P[P.length-1]]);return o};
+ const nrm=Q=>Q.map((q,i)=>{const a=Q[Math.max(0,i-1)],b=Q[Math.min(Q.length-1,i+1)],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[-(b[1]-a[1])/L,(b[0]-a[0])/L]});
+ const dP=(p,P)=>{let b=1e9;for(let i=0;i+3<P.length;i+=2){const ax=P[i],ay=P[i+1],vx=P[i+2]-ax,vy=P[i+3]-ay,t=cl(((p[0]-ax)*vx+(p[1]-ay)*vy)/(vx*vx+vy*vy||1),0,1);b=Math.min(b,Math.hypot(p[0]-ax-vx*t,p[1]-ay-vy*t))}return b};
+ const onRoad=(p,skip)=>X.roads.some(r=>r!==skip&&dP(p,r.p)<r.w/2-.1);
+ const v=[],c=[],ix=[],P3=(x,y,h)=>[x,gz(x,y)+h,-y];
+ const quad=(a,b,d,e,col)=>{const k=v.length/3;for(const p of[a,b,d,e]){v.push(p[0],p[1],p[2]);c.push(col[0],col[1],col[2])}ix.push(k,k+1,k+2,k,k+2,k+3)};
+ const at=(q,n,o)=>[q[0]+n[0]*o,q[1]+n[1]*o];
+ const strip=(Q,N,o0,o1,h,col,test)=>{for(let i=0;i<Q.length-1;i++){if(test&&!test(i))continue;const a0=at(Q[i],N[i],o0),b0=at(Q[i+1],N[i+1],o0),b1=at(Q[i+1],N[i+1],o1),a1=at(Q[i],N[i],o1);quad(P3(...a0,h),P3(...b0,h),P3(...b1,h),P3(...a1,h),typeof col=='function'?col(i):col)}};
+ const AS=[.062,.063,.068],CO=[.42,.41,.38],KB=[.36,.355,.34],PT=[.62,.62,.6];
+ X.roads.forEach((r,ri)=>{const Q=seg(r.p,2.5),N=nrm(Q),w=r.w/2,mid=(i,o)=>at([(Q[i][0]+Q[i+1][0])/2,(Q[i][1]+Q[i+1][1])/2],N[i],o);strip(Q,N,-w,w,.05,AS);
+  if(r.k)for(const s of[-1,1]){const ok=i=>!onRoad(mid(i,s*(w+.1)),r);strip(Q,N,s*w,s*(w+.24),.17,KB,ok);for(let i=0;i<Q.length-1;i++)if(ok(i)){const a=at(Q[i],N[i],s*w),b=at(Q[i+1],N[i+1],s*w);quad(P3(...a,.03),P3(...b,.03),P3(...b,.17),P3(...a,.17),KB.map(q=>q*.8))}}
+  if(r.c){const Q2=seg(r.p,3),N2=nrm(Q2);strip(Q2,N2,-.07,.07,.062,PT,i=>i%4<2&&!onRoad([(Q2[i][0]+Q2[i+1][0])/2,(Q2[i][1]+Q2[i+1][1])/2],r))}});
+ X.paths.forEach(p=>{const Q=seg(p.p,1.6),N=nrm(Q);strip(Q,N,-p.w/2,p.w/2,.065,i=>CO.map(q=>q*(i%2?1:.94)))});
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setAttribute('normal',new T.Float32BufferAttribute(new Float32Array(v.length).map((_,i)=>i%3==1?1:0),3));g.setIndex(ix);
+ const m=lamb({side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});m.extensions={derivatives:true};m.onBeforeCompile=s=>{s.uniforms.uSM=U.uSM;s.uniforms.uTS=U.uTS;s.vertexShader='varying vec3 vWp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWp=(modelMatrix*vec4(position,1.)).xyz;');
+  // grit in the bitumen up close, and the trees' shade from the same sun map the grass uses
+  s.fragmentShader='varying vec3 vWp;uniform sampler2D uSM;uniform float uTS;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  {float gr=fract(sin(dot(floor(vWp.xz*11.),vec2(12.9898,78.233)))*43758.5453),a=clamp(1.-length(fwidth(vWp.xz))*8.,0.,1.);diffuseColor.rgb*=1.+(gr-.5)*.3*a;vec2 su=vec2((vWp.x+300.5)/600.,(560.5-vWp.z)/1120.);if(su.x>0.&&su.x<1.&&su.y>0.&&su.y<1.)diffuseColor.rgb*=1.-.5*texture2D(uSM,su).r*uTS;}`)};
+ const me=new T.Mesh(g,m);me.frustumCulled=false;G.add(me);
+ // the fence: a post every 3 m and mesh between, following the ground
+ {const cv=document.createElement('canvas');cv.width=cv.height=32;const x=cv.getContext('2d');x.strokeStyle='#000';x.lineWidth=3;for(const o of[-32,0,32]){x.beginPath();x.moveTo(o,0);x.lineTo(o+32,32);x.moveTo(o+32,0);x.lineTo(o,32);x.stroke()}const tx=new T.CanvasTexture(cv);tx.wrapS=tx.wrapT=T.RepeatWrapping;tx.anisotropy=8;
+  const fv=[],fu=[],fi=[],posts=[],rl=[];for(const f of X.fence){const Q=seg(f.p,3);let d=0;Q.forEach((q,i)=>{posts.push({p:q});if(!i)return;const a=Q[i-1],L=Math.hypot(q[0]-a[0],q[1]-a[1]),k=fv.length/3,za=gz(a[0],a[1]),zb=gz(q[0],q[1]);fv.push(a[0],za+.04,-a[1],q[0],zb+.04,-q[1],q[0],zb+1.8,-q[1],a[0],za+1.8,-a[1]);fu.push(d/.12,0,(d+L)/.12,0,(d+L)/.12,15,d/.12,15);rl.push(a[0],za+1.8,-a[1],q[0],zb+1.8,-q[1],a[0],za+.06,-a[1],q[0],zb+.06,-q[1]);fi.push(k,k+1,k+2,k,k+2,k+3);d+=L})}
+  const fg=new T.BufferGeometry();fg.setAttribute('position',new T.Float32BufferAttribute(fv,3));fg.setAttribute('uv',new T.Float32BufferAttribute(fu,2));fg.setIndex(fi);const fm=new T.Mesh(fg,new T.MeshBasicMaterial({map:tx,color:0x1d211d,transparent:true,side:T.DoubleSide,depthWrite:false}));fm.frustumCulled=false;fm.renderOrder=2;G.add(fm);{const lg=new T.BufferGeometry();lg.setAttribute('position',new T.Float32BufferAttribute(rl,3));const ln=new T.LineSegments(lg,new T.LineBasicMaterial({color:0x101310}));ln.frustumCulled=false;G.add(ln)}
+  GE.fpost=solid(new T.CylinderGeometry(.032,.032,1.86,6).translate(0,.93,0),[.012,.014,.012]);inst('fpost',posts,{sh:false})}
+ // power poles where the laser survey found them
+ GE.pole=solid(new T.CylinderGeometry(.1,.15,9,8).translate(0,4.5,0),[.11,.085,.06]);GE.xarm=solid(new T.BoxGeometry(2.2,.1,.12).translate(0,8.45,0),[.1,.08,.06]);const pl=X.poles.map(([x,y,h],i)=>({p:[x,y],s:h/9,r:rnd(i)*.4}));inst('pole',pl);inst('xarm',pl,{sh:false});
+ // street names
+ {GE.spost=solid(new T.CylinderGeometry(.03,.03,2.8,6).translate(0,1.4,0),[.3,.31,.32]);inst('spost',X.signs.map(s=>({p:[s[0],s[1]]})));const names=[...new Set(X.signs.flatMap(s=>[s[3],s[5]]))],cv=document.createElement('canvas'),ch=64;cv.width=512;cv.height=ch*names.length;const x=cv.getContext('2d');names.forEach((n,i)=>{x.fillStyle='#f4f4ef';x.fillRect(0,i*ch,512,ch);x.fillStyle='#111';x.font='800 40px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(n,256,i*ch+ch/2+2,490)});
+  const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=8;const sv=[],su=[],si=[],bl=(p,a,h,n)=>{const d=[Math.sin(a),0,-Math.cos(a)],k0=names.indexOf(n),v0=1-(k0+1)/names.length,v1=1-k0/names.length,o=vg(p[0],p[1]);for(const s of[1,-1]){const k=sv.length/3;for(const[e,t]of[[-s,0],[s,0],[s,1],[-s,1]])sv.push(o.x+d[0]*e*.45,o.y+h+t*.17,o.z+d[2]*e*.45);su.push(0,v0,1,v0,1,v1,0,v1);si.push(k,k+1,k+2,k,k+2,k+3)}};X.signs.forEach(s=>{bl(s,s[2],2.58,s[3]);bl(s,s[4],2.38,s[5])});
+  const sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(sv,3));sg.setAttribute('uv',new T.Float32BufferAttribute(su,2));sg.setIndex(si);sg.computeVertexNormals();const sm=new T.Mesh(sg,new T.MeshLambertMaterial({map:tx,color:0xc8c8c8}));sm.frustumCulled=false;G.add(sm)}
+ // the big golf ball on its pole at the Links Road and George Street corner, with the club's two signs beside it
+ if(X.ball){const cv=document.createElement('canvas');cv.width=512;cv.height=256;const x=cv.getContext('2d');x.fillStyle='#ecece6';x.fillRect(0,0,512,256);const rows=11,rh=256/rows;for(let r=rows;r>=-1;r--){const n=18,w=512/n,cy=r*rh;for(let i=-1;i<=n;i++){const cx=(i+(r%2?.5:0))*w,gr=x.createRadialGradient(cx,cy,2,cx,cy,w*.62);gr.addColorStop(0,'#fbfbf7');gr.addColorStop(.8,'#eeeee8');gr.addColorStop(1,'#bdbdb4');x.fillStyle=gr;x.beginPath();x.ellipse(cx,cy,w*.56,rh*.98,0,0,Math.PI*2);x.fill();x.strokeStyle='#8f8f86';x.lineWidth=1.4;x.beginPath();x.ellipse(cx,cy,w*.56,rh*.98,0,.12,Math.PI-.12);x.stroke()}}
+  const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;tx.wrapS=T.RepeatWrapping;tx.anisotropy=8;GE.gball=new T.SphereGeometry(.56,32,20);inst('gball',[{p:X.ball,up:3.2}],{mat:new T.MeshLambertMaterial({map:tx,color:0xd6d6d6})});
+  GE.gpole=solid(new T.CylinderGeometry(.06,.085,2.62,10).translate(0,1.31,0),[.06,.075,.07]);GE.gcup=solid(new T.CylinderGeometry(.3,.07,.36,16).translate(0,2.72,0),[.06,.075,.07]);inst('gpole',[{p:X.ball}]);inst('gcup',[{p:X.ball}],{sh:false});
+  const board=(key,w,h,lines,fs,p,up,ty=.5)=>{const cv=document.createElement('canvas');cv.width=512;cv.height=Math.round(512*h/w);const x=cv.getContext('2d');x.fillStyle='#8792a0';x.fillRect(0,0,cv.width,cv.height);x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.font=`800 ${fs}px system-ui,sans-serif`;lines.forEach((l,i)=>x.fillText(l,256,cv.height*ty+(i-(lines.length-1)/2)*fs*1.22,470));const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;GE[key]=new T.BoxGeometry(w,h,.12);inst(key,[{p:[p[0],p[1]],r:p[2],up}],{mat:new T.MeshLambertMaterial({map:t,color:0xc4c4c4})})};
+  board('bd1',1.7,1.15,['GOLF CLUB','RESTAURANT &','FUNCTION CENTRE'],64,X.board,3.5);board('bd2',1.15,1.78,['GUNNEDAH','GOLF','CLUB'],92,X.club,3.94,.66);
+  GE.wpost=solid(new T.CylinderGeometry(.05,.05,4.1,8).translate(0,2.05,0),[.75,.75,.72]);inst('wpost',[{p:[X.board[0],X.board[1]]},{p:[X.club[0],X.club[1]],s:1.18}])}}
 // ---------- water ----------
 // The surface is worked out per pixel: ripples that run with the wind, the sky and real tree line reflected in them (the reflected ray is stepped
 // through the laser canopy, so the trees you see upside down are the ones behind the dam), brown shallows, and rings where a ball or duck breaks it
 const DB=[];function shore(){const Wd=600,H=1120,d=new Uint8Array(Wd*H);for(const P of C.dams){const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),b=[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)];DB.push({P,b});for(let y=Math.floor(b[2]);y<=b[3];y++)for(let x=Math.floor(b[0]);x<=b[1];x++)if(E._.inP(P,x,y)){const k=(y+560)*Wd+x+300;d[k]=Math.min(255,Math.abs(E.pd(P,x,y))*16)}}const t=new T.DataTexture(d,Wd,H,T.RedFormat);t.magFilter=t.minFilter=T.LinearFilter;t.unpackAlignment=1;t.needsUpdate=true;return t}
 function water(){const GZ=E._.GZ,ht=new T.DataTexture(GZ,E._.GW,E._.GH,T.RedFormat,T.FloatType);ht.magFilter=ht.minFilter=T.NearestFilter;ht.needsUpdate=true;
- wm=new T.ShaderMaterial({uniforms:Object.assign({uSh:{value:shore()},uGH:{value:ht},uRip:{value:Array.from({length:6},()=>new T.Vector4(0,0,-99,0))},fogColor:{value:new T.Color()},uFog:{value:new T.Vector2(420,3000)}},U),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,
+ wm=new T.ShaderMaterial({uniforms:Object.assign({uSh:{value:shore()},uGH:{value:ht},uRip:{value:Array.from({length:6},()=>new T.Vector4(0,0,-99,0))},fogColor:{value:new T.Color()},uFog:{value:new T.Vector2(420,3000)}},U),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,extensions:{derivatives:true},
   vertexShader:'varying vec3 vP;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
   fragmentShader:`varying vec3 vP;uniform sampler2D uSh,uGH;uniform vec3 uSun,uSunC,uWind,uLit,fogColor;uniform float uT,uDay;uniform vec2 uFog;uniform vec4 uRip[6];
 ${window.FX.NOISE}${window.FX.SKYFN}
@@ -79,6 +120,11 @@ void main(){vec2 w=vP.xz,uv=vec2((w.x+300.5)/600.,(560.5-w.y)/1120.);float sh=te
  vec2 e=vec2(.0035,0.),a=(w-dr*3.)/9.,b=(mat2(.8,-.6,.6,.8)*w-dr*1.7)/3.1;
  vec2 g=(vec2(rn(a+e)-rn(a-e),rn(a+e.yx)-rn(a-e.yx))+.7*vec2(rn(b+e)-rn(b-e),rn(b+e.yx)-rn(b-e.yx))*mat2(.8,.6,-.6,.8));
  float gust=.45+.9*texture2D(uCT,w/70.-dr/20.).g;g*=(.16+.16*ws)*gust*smoothstep(0.,1.6,sh)/(1.+d*.012);
+ // wind ripples as trains of small waves running downwind. A train is kept only where a pixel can still resolve it. What a pixel cannot resolve
+ // roughens the surface instead, in bands that drift with the gusts, so from a tee 60 m off the water shows moving ruffled streaks and not a still mirror
+ vec2 wn=length(wd)>.5?normalize(wd):vec2(.8,.6),pw=vec2(-wn.y,wn.x);float amp=(.03+.018*ws)*smoothstep(0.,1.2,sh),rgh=0.;
+ float gst=.2+.8*smoothstep(.3,.7,texture2D(uCT,vec2(dot(w,wn),dot(w,pw)*2.4)/38.-vec2(uT*(.8+.22*ws)/38.,0.)).g);
+ for(int i=0;i<5;i++){float fi=float(i),lam=.3*pow(1.6,fi),an=(fi-2.)*.38+sin(fi*12.9)*.2;vec2 dv=wn*cos(an)+pw*sin(an);float k=6.2832/lam,ph=dot(w,dv)*k-uT*sqrt(9.81*k)*.55+fi*2.1,keep=1.-smoothstep(.9,2.4,fwidth(dot(w,dv))*k),A=amp*gst*(1.-.12*fi);g+=dv*cos(ph)*A*keep;rgh+=A*(1.-keep);}
  for(int i=0;i<6;i++){vec4 r=uRip[i];float t=uT-r.z;if(t<0.||t>7.||r.w<=0.)continue;vec2 q=w-r.xy;float l=length(q)+.001,f=t*1.1,k=exp(-pow((l-f)*1.6,2.))*exp(-t*.55)*r.w;g+=q/l*sin((l-f)*9.)*k*.28;}
  vec3 N=normalize(vec3(-g.x,1.,-g.y)),R=reflect(-V,N);R.y=abs(R.y)+.004;R=normalize(R);
  vec3 rc=waterSky(R,vP);float hit=0.;
@@ -86,6 +132,7 @@ void main(){vec2 w=vP.xz,uv=vec2((w.x+300.5)/600.,(560.5-w.y)/1120.);float sh=te
    if(y<g0+.15){rc=mix(rc,vec3(.13,.17,.07)*uLit,1.);hit=1.;break;}
    if(th>1.5&&y<g0+th&&y>g0+tb*.8){float n=texture2D(uCT,vec2(p.x+p.y,y)/14.).g,dn=smoothstep(0.,1.6,g0+th-y);vec3 tc=vec3(.055,.085,.035)*(.45+1.3*n)*mix(.7,1.35,clamp((y-g0)/th,0.,1.))*uLit;rc=mix(rc,tc,dn*.93);hit=dn;if(dn>.6)break;}
    s+=max(1.1,s*.13);if(up*s>32.)break;}}}
+ {float rg=clamp(rgh*3.2,0.,.8);rc=mix(rc,mix(rc,waterSky(normalize(vec3(R.x,R.y+.45,R.z)),vP),.8),rg);hit*=1.-rg*.6;}
  float fr=.025+.975*pow(1.-max(dot(N,V),0.),5.);vec3 body=mix(vec3(.17,.135,.075),vec3(.035,.05,.035),smoothstep(.2,3.2,sh))*uLit*(.75+.25*cloudS(w+uSun.xz*900.)*-1.+.25);
  vec3 c=mix(body,rc,clamp(fr*1.25,0.,1.));c+=uSunC*(1.-hit)*uDay*(pow(max(dot(R,uSun),0.),700.)*5.+pow(max(dot(R,uSun),0.),90.)*.22);
  float fg=smoothstep(uFog.x,uFog.y,d);gl_FragColor=vec4(mix(c,fogColor,fg),smoothstep(.02,.5,sh));
@@ -131,5 +178,5 @@ function tick(dt,cam,who,ballP,on){if(!birds.length||!G||!G.visible)return false
     up=true;put(S,i)}
    else if(b.fl){b.t0??=now+b.dl;const L=Math.max(18,D(b.A,b.B)),u=cl((now-b.t0)/(L/10.5+1.5),0,1),e=u*u*(3-2*u)*.35+u*.65,t=dir(b.A,b.B),s=Math.sin(u*Math.PI)*b.sw,x=b.A[0]+(b.B[0]-b.A[0])*e+Math.cos(t)*s,y=b.A[1]+(b.B[1]-b.A[1])*e-Math.sin(t)*s,zb=F.wt?TERRAIN.water[F.dam]:gz(...b.B),zz=b.A[2]+(zb-b.A[2])*e+(ss(0,.22,u)*(1-ss(.72,1,u)))*b.ap;if(u>0&&u<1){const na=Math.atan2(x-b.x,y-b.y);if(Math.hypot(x-b.x,y-b.y)>.01){let d=na-b.a;d=Math.atan2(Math.sin(d),Math.cos(d));b.a+=d*Math.min(1,dt*6)}}b.x=x;b.y=y;b.z=u<=0?b.A[2]:Math.max(zz,zb);if(u>=1){b.fl=0;b.pk=0;b.per=0;if(--F.n==0){F.st=0;F.c=F.to;F.wet=F.wt?1:0;for(const q of S.L)if(q.F==F){q.z=0}}if(F.wt){F.wet=1;ripple(b.x,-b.y,.5)}}up=true;any=true;put(S,i)}
   }if(up){S.m.instanceMatrix.needsUpdate=true;S.a.needsUpdate=true}}return any}
-window.WORLD3={build(o){T=o.T;sc=o.sc;gz=o.gz;vg=o.vg;U=window.FX.U;G=new T.Group();G.water=o.water;sc.add(G);try{houses();club();tees()}catch(e){console.warn('world',e)}try{water()}catch(e){console.warn('water',e);wm=null}try{flocks()}catch(e){console.warn('birds',e)}return G},HB,cart,tick,ripple,get water(){return wm},get birds(){return birds},lift:(i,j=0)=>{const S=birds[i],b=S.L[j];lift(S,b.F,[b.x,b.y])},spots:SPOT};
+window.WORLD3={build(o){T=o.T;sc=o.sc;gz=o.gz;vg=o.vg;U=window.FX.U;G=new T.Group();G.water=o.water;sc.add(G);try{houses();club();tees()}catch(e){console.warn('world',e)}try{streets()}catch(e){console.warn('streets',e)}try{water()}catch(e){console.warn('water',e);wm=null}try{flocks()}catch(e){console.warn('birds',e)}return G},HB,cart,tick,ripple,get water(){return wm},get birds(){return birds},lift:(i,j=0)=>{const S=birds[i],b=S.L[j];lift(S,b.F,[b.x,b.y])},spots:SPOT};
 })();

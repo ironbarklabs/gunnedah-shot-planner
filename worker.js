@@ -1,7 +1,7 @@
 // The solver on its own thread. Loads the same engine as the page, works through the list the page sends, posts each answer back.
 // The page puts the answers in its own cache (see the end of solve.js), so nothing else has to know where they came from.
 self.window=self;
-importScripts('course.js?v=1714bc45','terrain.js?v=56df3bb8','canopy.js?v=d5113f60','engine.js?v=47569832','solve.js?v=bdbc852e');
+importScripts('course.js?v=1714bc45','terrain.js?v=56df3bb8','canopy.js?v=afb76f2f','engine.js?v=9790cb8f','solve.js?v=bdbc852e');
 {const E=ENG;let S0='',q=[],tr=null,on=false;
  const setS=j=>{if(j!==S0){S0=j;E.bind(JSON.parse(j))}};
  const step=()=>{if(tr){const t=tr;tr=null;let L=[];try{setS(t.S);L=E.ways(t.h)}catch(e){}postMessage({tr:t.id,L})}
