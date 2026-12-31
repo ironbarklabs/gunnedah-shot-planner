@@ -34,6 +34,8 @@ P.fly=(p,v,w,env,world,out,dt=.01)=>{const K=env.K||P.K,rho=env.rho,Z0=[0,0,0],b
   if(world.hit){const h=world.hit(p[0],p[1],p[2]-g,v);if(h)return{p,v,w,t,apex,res:h}}}
  return{p,v,w,t,apex,res:'ground'}};
 // --- 8. impact with turf (after Penner's model of the run of a golf ball). vt along the ground, vn into it, wb backspin in rad/s
+// how much of a sideways spin the surface turns into a kick
+P.GRIP={green:.8,fairway:.55,tee:.55,rough:.3,sand:.15,bare:.45};
 P.SURF={green:{e:1,mu:.4,give:1,rr:.0784},fairway:{e:.8,mu:.4,give:1,rr:.3},rough:{e:.7,mu:.5,give:1.3,rr:.42},sand:{e:.12,mu:.7,give:2.2,rr:1.4},bare:{e:1.12,mu:.35,give:.6,rr:.13},tee:{e:.8,mu:.4,give:1,rr:.3}};
 // The turf gives way and tilts the surface the ball rebounds from (Penner's fit to Haake's turf tests at 18.6 m/s and 44 degrees). Two limits are mine,
 // for landings steeper and harder than those tests: the tilt stops growing past a 50 degree landing, and a deep pitch mark smothers part of the spin.
@@ -59,12 +61,15 @@ P.shot=(from,az,L,env,world,opt={})=>{const z0=world.gz(from[0],from[1]),la=L.la
   const e=.6,SL=world.slope||((x,y)=>[(world.gz(x+e,y)-world.gz(x-e,y))/(2*e),(world.gz(x,y+e)-world.gz(x,y-e))/(2*e)]),[gx,gy]=SL(p[0],p[1]),nl=Math.hypot(gx,gy,1),n=[-gx/nl,-gy/nl,1/nl],vn=-(v[0]*n[0]+v[1]*n[1]+v[2]*n[2]),tv=[v[0]+vn*n[0],v[1]+vn*n[1],v[2]+vn*n[2]],vt=Math.hypot(tv[0],tv[1],tv[2])||1e-6,td=[tv[0]/vt,tv[1]/vt,tv[2]/vt];
   // backspin is the part of the spin that fights the forward motion: spin about the axis across the direction of travel
   const ax=[td[1]*n[2]-td[2]*n[1],td[2]*n[0]-td[0]*n[2],td[0]*n[1]-td[1]*n[0]],wb=w[0]*ax[0]+w[1]*ax[1]+w[2]*ax[2],S=P.SURF[world.surf(p[0],p[1])]||P.SURF.fairway,I=P.impact(vt,Math.max(0,vn),wb,S,firm);
-  if(!first)first={e:I.e,slid:I.slid,give:I.tc,surf:world.surf(p[0],p[1])};nb++;
+  // A draw or fade is still turning when it lands. The spin axis was set square to the launch line, so on the ground part of that spin is about the line of travel:
+  // the ball grips and kicks the way it was curving, hardest on a soft green with a lofted club, hardly at all with a driver
+  const wsd=-w[2]*Math.sin(la),gr=P.GRIP[world.surf(p[0],p[1])]??.5,kick=opt.nokick?0:gr*(2/7)*R*wsd*Math.min(1,Math.max(0,vn)/6+.35);w[2]*=1-gr*.6;
+  if(!first)first={e:I.e,slid:I.slid,give:I.tc,surf:world.surf(p[0],p[1]),kick};nb++;
   if(I.vn<.75||b==11){ // too little left to leave the ground: run it out
-   const th=Math.hypot(td[0],td[1])||1,hd=[td[0]/th,td[1]/th];let hv=[hd[0]*I.vt,hd[1]*I.vt],sv=[hd[0]*R*I.wb,hd[1]*R*I.wb],q=[p[0],p[1]],n2=0;let tr=0;for(let t=0;t<40;t+=.02){tr=t;const[gx2,gy2]=SL(q[0],q[1]),S2=P.SURF[world.surf(q[0],q[1])]||P.SURF.fairway,r=P.rollStep(hv,sv,[gx2,gy2],S2,.02);hv=r.v;sv=r.s;q=[q[0]+hv[0]*.02,q[1]+hv[1]*.02];
+   const th=Math.hypot(td[0],td[1])||1,hd=[td[0]/th,td[1]/th];let hv=[hd[0]*I.vt+ax[0]*kick,hd[1]*I.vt+ax[1]*kick],sv=[hd[0]*R*I.wb,hd[1]*R*I.wb],q=[p[0],p[1]],n2=0;let tr=0;for(let t=0;t<40;t+=.02){tr=t;const[gx2,gy2]=SL(q[0],q[1]),S2=P.SURF[world.surf(q[0],q[1])]||P.SURF.fairway,r=P.rollStep(hv,sv,[gx2,gy2],S2,.02);hv=r.v;sv=r.s;q=[q[0]+hv[0]*.02,q[1]+hv[1]*.02];
      if(++n2%5==0)PTS.push([q[0],q[1],0,clock+t]);const s2=world.stop&&world.stop(q[0],q[1]);if(s2=='water'){res='water';break}if(!s2)dry=[q[0],q[1]];if(r.stop)break}
    clock+=tr+.02;p=[q[0],q[1],world.gz(q[0],q[1])];break}
-  v=[td[0]*I.vt+n[0]*I.vn,td[1]*I.vt+n[1]*I.vn,td[2]*I.vt+n[2]*I.vn];const wm=I.wb;w=[ax[0]*wm,ax[1]*wm,ax[2]*wm];p=[p[0],p[1],p[2]+.005]}
+  v=[td[0]*I.vt+n[0]*I.vn+ax[0]*kick,td[1]*I.vt+n[1]*I.vn+ax[1]*kick,td[2]*I.vt+n[2]*I.vn];const wm=I.wb,wz=w[2];w=[ax[0]*wm,ax[1]*wm,ax[2]*wm+wz];p=[p[0],p[1],p[2]+.005]}
  PTS.push([p[0],p[1],0,clock+.001]);const end=[p[0],p[1]],so=world.stop&&world.stop(end[0],end[1]);if(res=='ok'||res=='tree'||res=='building'){if(so=='out')res='out'}
  return{P:PTS,time:clock,p:end,land:land||end,res,dry,T,spinLand,carry:carry??0,total:Math.hypot(end[0]-from[0],end[1]-from[1]),apex,tf,landAng,landV,bounces:nb,first,side:(end[0]-from[0])*Math.cos(az)-(end[1]-from[1])*Math.sin(az)}};
 // --- launch conditions that give a club its measured carry and peak height at its launch angle, in still air at the course
