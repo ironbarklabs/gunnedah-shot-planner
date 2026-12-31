@@ -27,7 +27,12 @@ E.trunk=(ax,ay,bx,by,z)=>{if(!tkr(ax,ay)&&!tkr(bx,by)&&!tkr((ax+bx)/2,(ay+by)/2)
 E.tid=(x,y)=>{const k=idx(x,y);return k<0||!TH[k]?-1:CN.id[k]-1};
 const at=(x,y)=>{const k=idx(x,y);return k<0?3:R[k]},th=(x,y)=>{const k=idx(x,y);return k<0?0:TH[k]},tb=(x,y)=>{const k=idx(x,y);return k<0?0:TB[k]};
 // ground height in metres above the survey base, smooth (gz) and on the 1 m raster (GZ)
-const TT=window.TERRAIN,gz=(x,y)=>TT.z(x,y),GZ=new Float32Array(GW*GH);for(let y=0;y<GH;y++)for(let x=0;x<GW;x++)GZ[y*GW+x]=gz(x-300,y-560);
+// The survey is accurate to a few centimetres, which is a bumpy green. Each putting surface is smoothed over 2 m and eased back into the survey within 4 m of its edge
+const TT=window.TERRAIN;const pd=(P,x,y)=>{let m=1e9,c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[j],b=P[i],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1))),u=a[0]+dx*t-x,v=a[1]+dy*t-y,d=u*u+v*v;if(d<m)m=d;if(a[1]>y!=b[1]>y&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return(c?-1:1)*Math.sqrt(m)};
+const SM=[],SI=new Uint8Array(GW*GH);for(const h in C.greenP){const P=C.greenP[h],s=.5,xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),x0=Math.floor(Math.min(...xs))-5,y0=Math.floor(Math.min(...ys))-5,nx=(Math.ceil(Math.max(...xs))+5-x0)/s+1,ny=(Math.ceil(Math.max(...ys))+5-y0)/s+1,R=10,k=[];for(let i=-R;i<=R;i++)k.push(Math.exp(-((i*s)**2)/(2*2*2)));const W=nx+2*R,H=ny+2*R,a=new Float32Array(W*H),b=new Float32Array(W*H),z=new Float32Array(nx*ny),ks=k.reduce((p,q)=>p+q);for(let j=0;j<H;j++)for(let i=0;i<W;i++)a[j*W+i]=TT.z(x0+(i-R)*s,y0+(j-R)*s);
+ for(let j=0;j<H;j++)for(let i=R;i<W-R;i++){let t=0;for(let q=-R;q<=R;q++)t+=a[j*W+i+q]*k[q+R];b[j*W+i]=t/ks}for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let t=0;for(let q=-R;q<=R;q++)t+=b[(j+R+q)*W+i+R]*k[q+R];const x=x0+i*s,y=y0+j*s,u=Math.max(0,Math.min(1,(4-pd(P,x,y))/4)),w=u*u*(3-2*u);z[j*nx+i]=a[(j+R)*W+i+R]*(1-w)+t/ks*w}
+ SM.push({x0,y0,nx,ny,z});for(let y=y0;y<y0+(ny-1)*s;y++)for(let x=x0;x<x0+(nx-1)*s;x++)SI[(y+560)*GW+x+300]=SM.length}
+const gz=(x,y)=>{const i=Math.floor(x)+300,j=Math.floor(y)+560,q=i<0||j<0||i>=GW||j>=GH?0:SI[j*GW+i];if(!q)return TT.z(x,y);const S=SM[q-1],u=Math.min(S.nx-1.001,(x-S.x0)*2),v=Math.min(S.ny-1.001,(y-S.y0)*2),a=u|0,b=v|0,f=u-a,g=v-b,k=b*S.nx+a,Z=S.z;return(Z[k]*(1-f)+Z[k+1]*f)*(1-g)+(Z[k+S.nx]*(1-f)+Z[k+S.nx+1]*f)*g},GZ=new Float32Array(GW*GH);for(let y=0;y<GH;y++)for(let x=0;x<GW;x++)GZ[y*GW+x]=gz(x-300,y-560);
 const D=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]),dir=(a,b)=>Math.atan2(b[0]-a[0],b[1]-a[1]),go=(a,t,d)=>[a[0]+Math.sin(t)*d,a[1]+Math.cos(t)*d];
 const gr=(x,y)=>{const k=idx(x,y);return k<0?gz(x,y):GZ[k]},rise=(a,b)=>gz(b[0],b[1])-gz(a[0],a[1]);
 Object.assign(E,{at,th,tb,D,dir,go,RAD,gz,rise});E._={TH,TB,R,GW,GH,GZ,inP,idx,MU,TKR,TKH,trunksNear};E.firm=()=>S.firm||1;E.S=()=>S;
@@ -37,7 +42,10 @@ E.bag=()=>S.bag.map((c,i)=>({n:c[0],c:+c[1]||0,r:+c[2]||0,sp:+c[3]||5,sd:+c[4]||
 E.tee0=h=>{const H=HO[h],a=H.m||H.g,rest=H.m?D(H.m,H.g):0;return go(a,dir(a,H.t),H.l[S.tee]-rest)};
 // the tee can be moved by hand, hole by hole
 E.tee=h=>S.tp?.[h]||E.tee0(h);
-E.pin=h=>{const H=HO[h];return go(H.g,dir(H.m||H.t,H.g),+(S.pin[h]||0))};
+// signed distance to a green's edge, negative on the putting surface
+E.pd=pd;E.gsd=(h,x,y)=>pd(E.greenPts(h),x,y);
+// front, middle or back, never closer than 2 m to the edge
+let pnk={};E.pin=h=>{const H=HO[h],P=E.greenPts(h),o=+(S.pin[h]||0),c=pnk[h];if(c&&c.P===P&&c.o==o)return c.p;let p=H.g;for(let f=1;f>=0;f-=.1){p=go(H.g,dir(H.m||H.t,H.g),o*f);if(!o||pd(P,p[0],p[1])<-2)break}pnk[h]={P,o,p};return p};
 // the putting surface as traced, or the old oval where there is no trace
 // sixteen points round the edge that can be dragged; the edge is a smooth curve through them
 E.greenCtl=h=>{if(S.gp?.[h])return S.gp[h];const P=E.greenPts0(h),Q=[];for(let i=0;i<16;i++)Q.push(P[Math.round(i*P.length/16)%P.length].slice());return Q};

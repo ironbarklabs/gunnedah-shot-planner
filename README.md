@@ -6,6 +6,10 @@ Plans, bag and scores are kept in each visitor's own browser. Starting club dist
 
 Run it locally: `python -m http.server 8080` in this folder, then open http://localhost:8080
 
+## Sim mode: play it from a launch monitor
+
+Press Shift+R on the page (or open it with `#sim`) for Sim mode. A web page cannot listen for a launch monitor by itself, so a small Windows helper does it: `gunnedah-sim-helper.zip`, linked from the Sim panel. It listens on port 921 for any connector that speaks GSPro's Open Connect format, and also reads Emancipator Connector+'s shot history file. It answers only the PC it runs on and this page, and sends nothing to the internet. Tested with simulated connectors.
+
 ## Credits
 
 - Aerial photo, ground heights and lidar: State of New South Wales (Spatial Services), CC BY
@@ -13,3 +17,4 @@ Run it locally: `python -m http.server 8080` in this folder, then open http://lo
 - Ground textures: ambientCG Grass004 and TerraBrush demo set, CC0
 - Forecast: open-meteo.com
 - 3D: three.js r160, MIT
+- Golfer: body mesh from Microsoft Rocketbox, MIT. Swing and putting stance from the CMU Graphics Lab Motion Capture Database: the data used in this project was obtained from mocap.cs.cmu.edu, created with funding from NSF EIA-0196217

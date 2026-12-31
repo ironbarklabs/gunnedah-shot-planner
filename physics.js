@@ -86,8 +86,8 @@ P.course=(E,stimp=9)=>{P.stimp(stimp);const{TH,TB,R:RA,GW,GH,GZ,idx}=E._,cl=(v,a
  const ALT=270,env=h=>{const w=E.wind(h),t=w&&w.temp!=null?w.temp:25;return{rho:P.rho(t,ALT,.45),w10:w?w.kmh/3.6:0,wdir:w?(w.dir+180)*RAD:0,temp:t}},still={rho:P.rho(25,ALT,.45),w10:0,wdir:0};
  // what the club has to do to the ball to give its carry, peak height and launch angle from the bag, in still 25 C air at the course
  const LC={},launch=(c,tr='s')=>{const T=E.TR[tr],k=[c.c,c.ap,c.la,tr].join();if(LC[k])return LC[k];const L=P.launchFor(c.c*T.c,c.ap*T.a,c.la*T.la,still,8500),t=8*RAD,f=P.fly([0,0,.02],[0,L.v*Math.cos(L.la*RAD),L.v*Math.sin(L.la*RAD)],P.spinVec(L.spin,0,t),still,P.flat,null,.012);L.curve=f.p[0]/f.p[1]/t;return LC[k]=L};
- // a putt: rolls over the real slopes until it stops or drops. L is how far it would roll on a flat green
- const putt=(h,from,az,L,o={})=>{const W=world(h),S0=P.SURF.green,v0=Math.sqrt(2*5/7*G*S0.rr*Math.max(.05,L)),H=o.hole,cap=o.cap||.054;let q=[from[0],from[1]],v=[v0*Math.sin(az),v0*Math.cos(az)],s=[-v[0],-v[1]],len=0,best=1e9,bl=0,bq=q,inn=false,tt=0;const PTS=[[q[0],q[1],0,0]];
+ // a putt: rolls over the real slopes until it stops or drops. L is how far it would roll on a flat green, or o.v0 is the speed off a real putter, which skids before it rolls
+ const putt=(h,from,az,L,o={})=>{const W=world(h),S0=P.SURF.green,v0=o.v0||Math.sqrt(2*5/7*G*S0.rr*Math.max(.05,L)),H=o.hole,cap=o.cap||.054;let q=[from[0],from[1]],v=[v0*Math.sin(az),v0*Math.cos(az)],sk=o.v0?.15:1,s=[-v[0]*sk,-v[1]*sk],len=0,best=1e9,bl=0,bq=q,inn=false,tt=0;const PTS=[[q[0],q[1],0,0]];
   for(let i=0;i<9000;i++){const sp=Math.hypot(v[0],v[1]),dt=sp>1.2?.006:.004,r=P.rollStep(v,s,slope(q[0],q[1]),P.SURF[W.surf(q[0],q[1])]||S0,dt);v=r.v;s=r.s;q=[q[0]+v[0]*dt,q[1]+v[1]*dt];len+=sp*dt;tt+=dt;if(i%6==0)PTS.push([q[0],q[1],0,tt]);
    if(H){const d=Math.hypot(q[0]-H[0],q[1]-H[1]);if(d<best){best=d;bl=len;bq=q}if(!o.pass&&d<cap&&sp<1.63*Math.sqrt(Math.max(.05,1-(d/cap)**2))){inn=true;q=[H[0],H[1]];break}}if(r.stop||W.stop(q[0],q[1]))break}
   PTS.push([q[0],q[1],0,tt+.001]);return{P:PTS,p:q,inn,len,best,bl,bq}};

@@ -116,6 +116,8 @@ E.sync=0;E.auto=(h,st)=>{S=E.S();fresh();st??=S.st;const key=h+st;if(ac[key])ret
  for(const c of cand.slice(0,3)){const G=E.legs(h,c.P);let v=0,bi=0,bl=0;seeded(h+950,()=>{for(let i=0;i<1600;i++){const k=E.playOnce(h,G);v+=k;if(k<K)bi++;if(k>K+1)bl++}});const m=(a,b)=>(a*900+b)/2500,q0=c.q-(st=='safe'?.12*c.v+c.bl:st=='go'?.04*c.v-c.bi:(c.v+c.x)/2);c.v=m(c.v,v);c.bi=m(c.bi,bi);c.bl=m(c.bl,bl);c.q=q0+(st=='safe'?.12*c.v+c.bl:st=='go'?.04*c.v-c.bi:(c.v+c.x)/2)}
  cand.sort((a,b)=>a.q-b.q);const best=cand[0];best.P.ex={v:best.v,bird:best.bi,blow:best.bl};best.P.cand=cand;
  return ac[key]=best.P};
+// shots still to come from a spot, for rating a shot by what it gained
+E.worth=(h,p,lie)=>{E.solve(h);return M.V[code(p[0],p[1],lie)]};
 E.has=(h,st)=>{fresh();return!!ac[h+(st??E.S().st)]};
 // ---- where the work is done ----
 // On a second thread when the browser allows one (worker.js fills the same caches), or here, one hole at a time between touches

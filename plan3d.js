@@ -66,12 +66,14 @@ const goTo=(v,e=6)=>{q=near(c||v,{...v});if(!c)c={...q};ease=matchMedia('(prefer
 // flickers while you pan or zoom. A see-through tree keeps its trunk, limbs and a third of its leaf, and its crown is outlined on the ground.
 let fadeK='',ghost=null,ghK='',calm=0;
 function thin(now,force){const tr=K.trees,n=C.trees.length;tr.fd??=new Float32Array(n).fill(1);tr.fg??=new Float32Array(n).fill(1);const F=tr.fd,G=tr.fg;
- if(pts.size||vel||busyCam)calm=now;const key=[c.x,c.y,c.r,c.h,c.p].map(v=>v.toFixed(2)).join()+desc.L.map(l=>l.b.map(v=>v.toFixed(1))).join()+desc.active+desc.hit+tr.uuid+APP.S.tre;
+ if(pts.size||vel||busyCam)calm=now;const key=[c.x,c.y,c.r,c.h,c.p].map(v=>v.toFixed(2)).join()+desc.L.map(l=>l.b.map(v=>v.toFixed(1))).join()+desc.active+desc.hit+tr.uuid+APP.S.tre+(APP.S.view=='heat');
  if(force||now-calm>160&&key!=fadeK){fadeK=key;G.fill(1);const o=K.cam.position,ex=o.x,ey=-o.z,ez=o.y,P=[];if(c.p>.35){const L=desc.L,up=(p,h)=>[p[0],p[1],E.gz(p[0],p[1])+h];P.push(up(L[0].a,.6),up(E.pin(APP.S.h),1.2));for(const l of L)if(!l.fin)P.push(up(l.b,.6))}
   C.trees.forEach((t,i)=>{const h=E.treeH(i);if(!h)return;const g=E.gz(t[0],t[1]),r=t[2]*.9+.6,near=Math.hypot(t[0]-ex,t[1]-ey);if(near<t[2]+7&&ez<g+h+2){G[i]=.14;return}
    for(const p of P){const dx=p[0]-ex,dy=p[1]-ey,L2=dx*dx+dy*dy,u=((t[0]-ex)*dx+(t[1]-ey)*dy)/L2;if(u<=0||u>=1)continue;const px=ex+dx*u-t[0],py=ey+dy*u-t[1];if(px*px+py*py>r*r)continue;const z=ez+(p[2]-ez)*u;if(z<g+h+.5&&z>g+t[6]*.5){G[i]=desc.hit.includes(i)?.8:.32;break}}});
   // outline every see-through crown on the ground
-  const ids=[];if(APP.S.tre!==false)for(let i=0;i<C.treeN;i++)if(G[i]<1&&C.crowns[i]?.length>5)ids.push(i);const k=ids.join();if(k!=ghK){ghK=k;drop(ghost);ghost=new T.Group();for(const i of ids){const t=C.trees[i],O=C.crowns[i],Q=[];for(let q=0;q<=O.length;q+=2)Q.push([t[0]+O[q%O.length]/2,t[1]+O[(q+1)%O.length]/2]);add(ghost,onGround(Q,.28,2.5),{c:desc.hit.includes(i)?'#ff5a3c':'#ffffff',w:2.2,dash:[1.5,1.1],under:'#0b2a18',uo:.45,uw:2,thru:.55,z:6})}K.sc.add(ghost)}}
+  const ids=[];if(APP.S.tre!==false)for(let i=0;i<C.treeN;i++)if(G[i]<1&&C.crowns[i]?.length>5)ids.push(i);const k=ids.join();if(k!=ghK){ghK=k;drop(ghost);ghost=new T.Group();for(const i of ids){const t=C.trees[i],O=C.crowns[i],Q=[];for(let q=0;q<=O.length;q+=2)Q.push([t[0]+O[q%O.length]/2,t[1]+O[(q+1)%O.length]/2]);add(ghost,onGround(Q,.28,2.5),{c:desc.hit.includes(i)?'#ff5a3c':'#ffffff',w:2.2,dash:[1.5,1.1],under:'#0b2a18',uo:.45,uw:2,thru:.55,z:6})}K.sc.add(ghost)}
+  // the colours are on the ground, so the leaf thins out to let them through
+  if(APP.S.view=='heat')for(let i=0;i<n;i++)G[i]=Math.min(G[i],.22)}
  let ch=false;for(let i=0;i<n;i++){const d=G[i]-F[i];if(Math.abs(d)>.004){F[i]+=Math.abs(d)<.03?d:d*.16;ch=true}}
  if(ch||force){for(const im of tr.children){const A=im.geometry.attributes.aFade;im.Bl.forEach((b,i)=>A.array[i]=F[b[6]]);A.needsUpdate=true}}return ch||now-calm<=200||key!=fadeK}
 // ---------- frame loop ----------
@@ -109,7 +111,7 @@ const end=e=>{if(!pts.has(e.pointerId))return;const p=loc(e);pts.delete(e.pointe
 MV.addEventListener('pointerup',end);MV.addEventListener('pointercancel',end);MV.addEventListener('contextmenu',e=>{if(on)e.preventDefault()});
 MV.addEventListener('wheel',e=>{if(!on)return;e.preventDefault();const p=loc(e),w=pick(...p),s=Math.exp(e.deltaY*.0014);q={...q};const r=clamp(q.r*s,16,900),f=1-r/q.r;q.r=r;if(w){q.x+=(w[0]-q.x)*f;q.y+=(w[1]-q.y)*f}ease=14;keep();dirty=2},{passive:false});
 // ---------- in and out ----------
-window.P3={get see(){const g=K?.trees?.fg,o=[];if(g)g.forEach((v,i)=>v<1&&o.push(i));return o},get on(){return on},get want(){return want},get cam(){return c},proj,pick,pickTree,
+window.P3={to(o){goTo({...c,...o},9)},get see(){const g=K?.trees?.fg,o=[];if(g)g.forEach((v,i)=>v<1&&o.push(i));return o},get on(){return on},get want(){return want},get cam(){return c},proj,pick,pickTree,
  // V: the flat map's frame, so the change starts from exactly what was on screen
  async open(V,d,first){want=true;desc=d;if(on||busy)return;busy=true;try{const k=await V3.mount(box,tick,()=>want&&APP.S.tab=='hole');if(!k){busy=false;return}K=k;T=K.T}catch(e){busy=false;want=false;throw e}busy=false;
   box.hidden=false;W=H=0;size();sk=tk='';on=true;leaving=null;c=V?flat(V):null;K.TU.grow.value=.02;fixed();moving();if(!c)c=view(0);setCam(c);if(V)goTo(V.held?{...c,p:.95,r:c.r*.95}:view(0),4.2);dirty=3;box.style.opacity=0;requestAnimationFrame(()=>box.style.opacity=1);MV.classList.add('d3')},
