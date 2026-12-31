@@ -20,6 +20,7 @@ The helper listens on port 921 for any connector that speaks GSPro's Open Connec
 - Aerial photo, ground heights and lidar: State of New South Wales (Spatial Services), CC BY
 - Dams and boundary: OpenStreetMap contributors, ODbL
 - Streets and footpaths around the course: OpenStreetMap contributors, ODbL, moved onto the bitumen in the air photo
+- Game-feel, camera, audio-mix and profiling practice follows two open skill packs: gamedev-skills/awesome-gamedev-agent-skills (Apache-2.0) and majidmanzarpour/threejs-game-skills (MIT). Practice only; no code or assets were taken from either
 - Ground textures: ambientCG Grass004 and TerraBrush demo set, CC0
 - Forecast: open-meteo.com
 - 3D: three.js r160, MIT
