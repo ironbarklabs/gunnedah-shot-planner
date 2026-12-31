@@ -6,12 +6,26 @@ Plans, bag and scores are kept in each visitor's own browser. Starting club dist
 
 Run it locally: `python -m http.server 8080` in this folder, then open http://localhost:8080
 
+## What is in it
+
+- **Hole:** every hole in 2D or 3D on surveyed ground, a plan for each shot, a strokes-lost heat map, a rangefinder, tree heights you can correct, and a flag you can move (the arrows, or Place and tap the green).
+- **Play:** swing by touch or by swinging the phone. Real-time ball flight with wind, lie and spin, and TV-style cameras.
+- **Fly over and My plan:** flights that start behind the tee and steer round the trees. My plan stops on each shot with the club, the front, flag and back distances and where to aim.
+- **Walk:** the course at eye height with a laser rangefinder.
+- **Round:** a plan for all 18 with a green, amber or red light on each flag, pin sheets, and one button to fly the whole plan from 1 to 18.
+- **Bag:** your clubs and distances, and a strike sound per kind of club. Record your own club or drop in a sound file; recordings stay in your browser.
+- **Around the course:** streets, footpaths, the boundary fence, the clubhouse and the big golf ball at Links Road and George Street.
+
+Flag positions are made up, not the club's pin sheet. The default strike sounds are modelled, not recordings.
+
 ## Sim mode: play it from a launch monitor
 
 Press Shift+R on the page (or open it with `#sim`) for Sim mode. Two ways to get shots in:
 
 - **No helper:** run [MLM2PRO Connector v2](https://github.com/Duwaynef/MLM2PRO-BT-APP) on the same PC and turn on its Phone & Tablet Page (port 8099). This page reads its read-only shot feed directly.
 - **With Emancipator Connector+:** a web page cannot listen for it, so a small Windows helper does: `gunnedah-sim-helper.zip`, linked from the Sim panel.
+
+The Sim panel also has a camera-kick switch and a Benchmark button that flies the hole once and reports frame times.
 
 The helper listens on port 921 for any connector that speaks GSPro's Open Connect format, and also reads Emancipator Connector+'s shot history file. It answers only the PC it runs on and this page, and sends nothing to the internet. Both ways are tested with simulated connectors only.
 
