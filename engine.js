@@ -39,7 +39,7 @@ Object.assign(E,{at,th,tb,D,dir,go,RAD,gz,rise});E._={TH,TB,R,GW,GH,GZ,inP,idx,M
 E.bind=s=>{S=s;E.rebuild();E.clear()};
 let cache={};E.clear=()=>{cache={};E.warm&&E.warm()};
 E.bag=()=>S.bag.map((c,i)=>({n:c[0],c:+c[1]||0,r:+c[2]||0,sp:+c[3]||5,sd:+c[4]||8,ap:+c[5]||28,de:+c[6]||47,la:+c[7]||18,sn:+c[8]||0,i})).filter(c=>c.c>0).sort((a,b)=>b.c-a.c);
-E.tee0=h=>{const H=HO[h],a=H.m||H.g,rest=H.m?D(H.m,H.g):0;return go(a,dir(a,H.t),H.l[S.tee]-rest)};
+E.tee0=h=>{const b=C.tees?.[h]?.[S.tee];if(b)return[b[0],b[1]];const H=HO[h],a=H.m||H.g,rest=H.m?D(H.m,H.g):0;return go(a,dir(a,H.t),H.l[S.tee]-rest)};
 // the tee can be moved by hand, hole by hole
 E.tee=h=>S.tp?.[h]||E.tee0(h);
 // signed distance to a green's edge, negative on the putting surface

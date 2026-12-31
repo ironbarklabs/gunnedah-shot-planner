@@ -2,7 +2,7 @@
 (function(){
 const FX={ok:false,post:true,fly:false},RAD=Math.PI/180,LAT=-30.992,LON=150.2426,BR=[5.8e-6,13.5e-6,33.1e-6],BM=5e-6,HA=8400,cl=(v,a,b)=>v<a?a:v>b?b:v;
 let T,rn,sc,light,hemi,dome,rt,ps,pm,pcam,leaves,puffs,grass,perfAt=0,holds=0,pn=0,last=0,gap=33,cost=8,seen=0,beat=16,hold=0,env={wx:0,wz:0,sp:0,rain:0},pf=null,pp=null,V2;
-const U=FX.U={uT:{value:0},uWind:{value:null},uSun:{value:null},uSunC:{value:null},uCO:{value:null},uCov:{value:null},uCT:{value:null},uCS:{value:5200},uCH:{value:1400},uCSh:{value:.3},uCan:{value:null},uTS:{value:0},uSM:{value:null},uNK:{value:0},uN0:{value:null},uN1:{value:null},uN2:{value:null},uN3:{value:null},uN4:{value:null}};
+const U=FX.U={uT:{value:0},uWind:{value:null},uSun:{value:null},uSunC:{value:null},uCO:{value:null},uCov:{value:null},uCT:{value:null},uCS:{value:5200},uCH:{value:1400},uCSh:{value:.3},uCan:{value:null},uTS:{value:0},uSM:{value:null},uLit:{value:null},uSea:{value:null},uDay:{value:1},uNK:{value:0},uN0:{value:null},uN1:{value:null},uN2:{value:null},uN3:{value:null},uN4:{value:null}};
 // one noise field drives the clouds in the sky and their shadows on the ground, so a shadow sits under its cloud
 FX.NOISE=`uniform sampler2D uCT,uCan,uSM;uniform vec2 uCO,uCov;uniform float uCS,uCH,uCSh,uTS;
 float cloudD(vec2 xz){return smoothstep(uCov.x,uCov.y,texture2D(uCT,xz/uCS+uCO).r);}
@@ -22,18 +22,27 @@ const sunAt=(date,min)=>{const[y,m,d]=date.split('-').map(Number),sun1=(mo)=>{co
 FX.sunAt=sunAt;
 const airmass=s=>{s=Math.max(s,0);return 1/(s+.15*Math.pow(93.885-Math.acos(s)/RAD,-1.253))};
 // single scattering through a uniform layer of air: the same sum the sky shader does, used here for the haze and light colours
-const atmo=(dy,mu,sy)=>{const pr=.0597*(1+mu*mu),g=.76,pmie=.0796*(1-g*g)/Math.pow(1+g*g-2*g*mu,1.5),s=HA*airmass(dy),a=HA*airmass(sy);return BR.map(b=>{const be=b+BM;return 1-Math.exp(-((b*pr+BM*pmie)/be*(1-Math.exp(-be*s))*Math.exp(-be*a)*30)*1.05)})};
-const SKYF=`uniform vec3 uSun,uCamP;varying vec3 vD;
+const atmo=(dy,mu,sy)=>{const pr=.0597*(1+mu*mu),g=.76,pmie=.0796*(1-g*g)/Math.pow(1+g*g-2*g*mu,1.5),s=HA*airmass(dy),a=HA*Math.min(airmass(sy),17)*(1-(1-.62)*(1-cl((sy-.04)/.34,0,1)));return BR.map(b=>{const be=b+BM;return 1-Math.exp(-((b*pr+BM*pmie)/be*(1-Math.exp(-be*s))*Math.exp(-be*a)*30)*1.05)})};
+// the sky as anything shiny sees it: the same air, without the sun's disc, and one soft layer of cloud
+FX.SKYFN=`
+const vec3 BR=vec3(5.8e-6,13.5e-6,33.1e-6);const float BM=5e-6;
+float am(float c){c=max(c,0.);return 1./(c+.15*pow(93.885-degrees(acos(c)),-1.253));}
+float amS(float s,float dy){return min(am(s),17.)*mix(1.,mix(.85,.07,sqrt(clamp(dy*1.15,0.,1.))),1.-smoothstep(.04,.38,s));}
+vec3 waterSky(vec3 d,vec3 p){float mu=dot(d,uSun),dy=max(d.y,0.);vec3 be=BR+BM,sT=exp(-be*8400.*amS(uSun.y,dy));float pr=.0597*(1.+mu*mu),g=.76,pm=.0796*(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5);
+ vec3 c=1.-exp(-((BR*pr+BM*pm)/be*(1.-exp(-be*8400.*am(dy)))*sT*30.)*1.05);if(d.y>.03){float dn=cloudD(p.xz+d.xz*(uCH/d.y));c=mix(c,sT*vec3(.98,.98,.97)*.86,dn*smoothstep(.03,.25,d.y)*.85);}return mix(vec3(.012,.018,.04),c,uDay);}
+`;
+const SKYF=`uniform vec3 uSun,uCamP;uniform float uDay;varying vec3 vD;
 ${FX.NOISE}
 const vec3 BR=vec3(5.8e-6,13.5e-6,33.1e-6);const float BM=5e-6;
 float am(float c){c=max(c,0.);return 1./(c+.15*pow(93.885-degrees(acos(c)),-1.253));}
-void main(){vec3 d=normalize(vD);float mu=dot(d,uSun),dy=max(d.y,0.);vec3 be=BR+BM,ext=exp(-be*8400.*am(dy)),sT=exp(-be*8400.*am(uSun.y));
+float amS(float s,float dy){return min(am(s),17.)*mix(1.,mix(.85,.07,sqrt(clamp(dy*1.15,0.,1.))),1.-smoothstep(.04,.38,s));}
+void main(){vec3 d=normalize(vD);float mu=dot(d,uSun),dy=max(d.y,0.);vec3 be=BR+BM,ext=exp(-be*8400.*am(dy)),sT=exp(-be*8400.*amS(uSun.y,dy)),sL=exp(-be*8400.*amS(uSun.y,.12)),sD=exp(-be*8400.*min(am(uSun.y),17.));
  float pr=.0597*(1.+mu*mu),g=.76,pm=.0796*(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5);
  vec3 c=1.-exp(-((BR*pr+BM*pm)/be*(1.-ext)*sT*30.)*1.05);
- c+=sT*(smoothstep(.99988,.99996,mu)*6.+pow(max(mu,0.),900.)*.5);
+ c+=sD*uDay*(smoothstep(.99988,.99996,mu)*6.+pow(max(mu,0.),900.)*.5);
  if(d.y>.015){vec2 xz=uCamP.xz+d.xz*(uCH/d.y);float dn=cloudD(xz);if(dn>.005){float l=cloudD(xz+uSun.xz*260.)+cloudD(xz+uSun.xz*620.),sh=exp(-1.1*l);
-   vec3 cc=mix(vec3(.50,.55,.63)*(.55+.45*uSun.y),sT*vec3(1.02,1.,.97),sh)+sT*pow(max(mu,0.),12.)*(1.-dn)*.35;c=mix(c,cc,dn*smoothstep(.015,.2,d.y)*.94);}}
- gl_FragColor=vec4(c,1.);
+   vec3 cc=mix(vec3(.50,.55,.63)*mix(.42,.55+.45*uSun.y,smoothstep(0.,.35,uSun.y)),sL*vec3(1.02,1.,.97),sh)+sL*pow(max(mu,0.),12.)*(1.-dn)*.35;c=mix(c,cc,dn*smoothstep(.015,.2,d.y)*.94);}}
+ c=mix(vec3(.012,.018,.04),c,uDay);gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
 }`;
 const POSTF=`uniform sampler2D tD;uniform vec3 uMB,uTint;uniform float uSat,uCon,uVig;varying vec2 vUv;
@@ -42,7 +51,7 @@ vec3 enc(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(.41666))-.0
 void main(){vec3 c=texture2D(tD,vUv).rgb;
  if(dot(uMB,uMB)>1e-7){vec2 dv=uMB.xy+(vUv-.5)*uMB.z;vec3 a=c;for(int i=1;i<6;i++){a+=texture2D(tD,vUv-dv*float(i)*.2).rgb;}c=a/6.;}   // smear along the way the camera moved this frame
  c=enc(c);float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,uSat);c=mix(c,c*c*(3.-2.*c),uCon)*uTint;vec2 q=vUv-.5;c*=1.-uVig*dot(q,q);c+=(h(gl_FragCoord.xy)-.5)/255.;gl_FragColor=vec4(c,1.);}`;
-FX.init=(T_,rn_,sc_,light_,hemi_)=>{try{T=T_;rn=rn_;sc=sc_;light=light_;hemi=hemi_;V2=new T.Vector2();U.uWind.value=new T.Vector3();U.uSun.value=new T.Vector3(.35,.8,-.48).normalize();U.uSunC.value=new T.Color(1,1,1);U.uCO.value=new T.Vector2(3.1,7.7);U.uCov.value=new T.Vector2(.51,.61);U.uCT.value=cloudTex();if(!rn.capabilities.isWebGL2)return;
+FX.init=(T_,rn_,sc_,light_,hemi_)=>{try{T=T_;rn=rn_;sc=sc_;light=light_;hemi=hemi_;V2=new T.Vector2();U.uWind.value=new T.Vector3();U.uSun.value=new T.Vector3(.35,.8,-.48).normalize();U.uSunC.value=new T.Color(1,1,1);U.uLit.value=new T.Vector3(1,1,1);U.uSea.value=new T.Vector3();U.uCO.value=new T.Vector2(3.1,7.7);U.uCov.value=new T.Vector2(.51,.61);U.uCT.value=cloudTex();if(!rn.capabilities.isWebGL2)return;
  // sky dome
  const old=sc.sky;dome=new T.Mesh(new T.SphereGeometry(4000,32,20),new T.ShaderMaterial({uniforms:Object.assign({uCamP:{value:new T.Vector3()}},U),vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:SKYF,side:T.BackSide,depthWrite:false,fog:false}));
  dome.renderOrder=-9;dome.frustumCulled=false;if(old){dome.visible=old.visible;sc.remove(old)}sc.sky=dome;sc.add(dome);
@@ -62,11 +71,15 @@ FX.init=(T_,rn_,sc_,light_,hemi_)=>{try{T=T_;rn=rn_;sc=sc_;light=light_;hemi=hem
  FX.ok=true;FX.env(1)}catch(e){FX.ok=false;console.warn('fx',e)}};
 // wind, sun and cloud for a hole at its tee time
 FX.env=h=>{if(!FX.ok)return;try{const S=APP.S,w=ENG.wind(h)||{dir:0,kmh:0},v=w.kmh/3.6,a=(w.dir+180)*RAD;env={wx:Math.sin(a)*v,wz:-Math.cos(a)*v,sp:v,rain:w.rain||0};U.uWind.value.set(env.wx,v,env.wz);
- const date=/^\d{4}-\d\d-\d\d/.test(S.date||'')?S.date.slice(0,10):new Date().toISOString().slice(0,10);let s=sunAt(date,ENG.when(h));if(!(s.el>9*RAD))s=sunAt(date,600);if(!(s.el>9*RAD))s={el:.7,az:1};
- U.uSun.value.set(Math.sin(s.az)*Math.cos(s.el),Math.sin(s.el),-Math.cos(s.az)*Math.cos(s.el));sunMap();const m=airmass(Math.sin(s.el)),tr=BR.map(b=>Math.exp(-(b+BM)*HA*m)),k=.55+.45*Math.sin(s.el);U.uSunC.value.setRGB(tr[0],tr[1],tr[2]);
- if(light){light.position.copy(U.uSun.value).multiplyScalar(600);light.color.setRGB(tr[0]/tr[0],tr[1]/tr[0],tr[2]/tr[0]);light.intensity=2.6*(.6+.4*k)}
- const hz=[0,1].map(i=>atmo(.035,i?.55:-.35,Math.sin(s.el))),hc=[0,1,2].map(i=>(hz[0][i]+hz[1][i])/2);if(sc.fog)sc.fog.color.setRGB(hc[0],hc[1],hc[2]);if(sc.background&&sc.background.isColor)sc.background.setRGB(hc[0],hc[1],hc[2]);
- if(hemi){const z=atmo(1,Math.sin(s.el),Math.sin(s.el));hemi.color.setRGB(.72+z[0]*.5,.76+z[1]*.5,.78+z[2]*.5)}
+ const date=/^\d{4}-\d\d-\d\d/.test(S.date||'')?S.date.slice(0,10):new Date().toISOString().slice(0,10);// the light you picked, or your own tee time. The planning view always gets good light
+ const lt=S.lt,flat=FX.flat,mo=lt&&lt.d||+date.slice(5,7),mn=lt&&lt.m!=null?lt.m:ENG.when(h),dy=lt&&lt.d?`${date.slice(0,4)}-${String(lt.d).padStart(2,'0')}-15`:date;let s=sunAt(dy,mn);if(flat&&!(s.el>25*RAD))s=sunAt(dy,720);if(!lt&&!(s.el>2*RAD))s=sunAt(dy,600);if(s.el<-9*RAD)s.el=-9*RAD;FX.at={date:dy,m:mn,mo};
+ const dg=s.el/RAD,sm=(a,b,x)=>{x=cl((x-a)/(b-a),0,1);return x*x*(3-2*x)};
+ // couch and kikuyu go to straw over winter, more so where nobody waters. A clear winter morning can start white
+ const dorm=[0,0,0,0,.06,.28,.62,1,.92,.45,.12,0,0][mo]||0,fr=[0,0,0,0,0,.15,.75,1,.7,.1,0,0,0][mo]*sm(560,430,mn);U.uSea.value.set(flat?0:dorm,flat?0:fr,0);FX.mist=flat?0:fr*.8+.25*sm(7,1,dg)*(mn<720?1:0);
+ U.uSun.value.set(Math.sin(s.az)*Math.cos(s.el),Math.sin(s.el),-Math.cos(s.az)*Math.cos(s.el));sunMap();U.uDay.value=sm(-10,1,dg);U.uTS.value=smD?sm(-.5,5,dg):0;const m=airmass(Math.sin(s.el)),tr=BR.map(b=>Math.exp(-(b+BM)*HA*Math.min(m,12))),k=.55+.45*Math.sin(s.el);U.uSunC.value.setRGB(tr[0],tr[1],tr[2]);
+ if(light){light.position.copy(U.uSun.value).multiplyScalar(600);light.color.setRGB(tr[0]/tr[0],tr[1]/tr[0],tr[2]/tr[0]);const tR=BR.map(b=>Math.exp(-(b+BM)*HA*1.15)),dk=sm(-1,5,dg)*(.5+.5*Math.min(1,Math.sin(Math.max(0,s.el))/.55)),dl=sm(-8,6,dg),am=[.10,.13,.22].map((n,i)=>(n+(1-n)*dl)*(1+[-.1,0,.14][i]*(1-dk)));light.intensity=2.6*dk;light.color.setRGB(...tr.map((v,i)=>Math.min(1,v/tR[i])));U.uLit.value.set(...tr.map((v,i)=>(.4+.24*(1-dk))*am[i]+.6*dk*Math.min(1.02,v/tR[i])));FX.am=am}
+ const hz=[0,1].map(i=>atmo(.035,i?.55:-.35,Math.sin(s.el))),hc=[0,1,2].map(i=>(hz[0][i]+hz[1][i])/2*U.uDay.value+[.012,.018,.04][i]*(1-U.uDay.value));if(sc.fog)sc.fog.color.setRGB(hc[0],hc[1],hc[2]);if(sc.background&&sc.background.isColor)sc.background.setRGB(hc[0],hc[1],hc[2]);
+ if(hemi){const z=atmo(1,Math.sin(s.el),Math.sin(s.el));const q=FX.am||[1,1,1];hemi.color.setRGB((.72+z[0]*.5)*q[0],(.76+z[1]*.5)*q[1],(.78+z[2]*.5)*q[2])}FX.lit&&FX.lit(U.uLit.value);
  const cov=cl(.2+env.rain/100*.7,.1,.9),t=.63-(cov-.5)*.42;U.uCov.value.set(t/1.35,(t+.15)/1.35);U.uCSh.value=.24;
  const warm=cl(1-Math.sin(s.el)/.5,0,1);pm.uniforms.uTint.value.set(1+.045*warm,1,1-.07*warm);leaves.material.uniforms.uAmt.value=cl(v/9,.06,1);FX.sun=s}catch(e){console.warn('fx env',e)}};
 FX.fy=d=>FX.ok&&env.sp>.4?Math.atan2(-env.wz,env.wx):d;
@@ -93,26 +106,26 @@ let smK='',smD=null;function sunMap(){if(!smD||!U.uSun.value)return;const v=U.uS
  const t=new T.DataTexture(d,GW,GH,T.RedFormat);t.magFilter=t.minFilter=T.LinearFilter;t.unpackAlignment=1;t.needsUpdate=true;U.uSM.value?.dispose();U.uSM.value=t}
 FX.world=(E,cls,redraw)=>{if(!FX.ok||FX.wd)return;FX.wd=1;try{const{TH,TB,GW,GH,GZ}=E._,d=new Uint8Array(GW*GH*4),el=61*RAD,az=46*RAD,sx=Math.sin(az),sy=Math.cos(az),tn=Math.tan(el),SS=[1.5,3,5,8,12,17,23,31];
  for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const k=j*GW+i;let m=0;for(const s of SS){const x=Math.round(i+sx*s),y=Math.round(j+sy*s);if(x<0||y<0||x>=GW||y>=GH)continue;const q=y*GW+x,v=(TH[q]-s*tn)/2.5;if(v>m&&TB[q]<s*tn+1)m=v}d[k*4]=Math.min(255,TH[k]*4);d[k*4+1]=Math.min(255,TB[k]*4);d[k*4+2]=Math.min(1,m)*255;d[k*4+3]=255}
- const ct=new T.DataTexture(d,GW,GH,T.RGBAFormat);ct.magFilter=ct.minFilter=T.LinearFilter;ct.needsUpdate=true;U.uCan.value=ct;smD={TH,TB,GW,GH};smK='';sunMap();U.uTS.value=1;
+ const ct=new T.DataTexture(d,GW,GH,T.RGBAFormat);ct.magFilter=ct.minFilter=T.LinearFilter;ct.needsUpdate=true;U.uCan.value=ct;{const B=window.WORLD3&&WORLD3.HB;if(B&&B.size){const a=Float32Array.from(TH),b=Float32Array.from(TB);for(const[k,h]of B)if(h>a[k]){a[k]=h;b[k]=0}smD={TH:a,TB:b,GW,GH}}else smD={TH,TB,GW,GH}}smK='';sunMap();U.uTS.value=1;FX.env(APP.S.h);
  const ht=new T.DataTexture(GZ,GW,GH,T.RedFormat,T.FloatType);ht.magFilter=ht.minFilter=T.NearestFilter;ht.needsUpdate=true;
  // grass in the rough: 42,000 blades in a 26 m tile that stays put in the world and wraps round the camera. Each blade takes the colour of the photo under it
  const N=42000,TILE=26,p=new Float32Array(N*9),r=new Float32Array(N*9);for(let i=0;i<N;i++){const x=Math.random()*TILE,z=Math.random()*TILE,a=Math.random(),b=Math.random(),c=Math.random();for(let v=0;v<3;v++){p.set([x,v,z],i*9+v*3);r.set([a,b,c],i*9+v*3)}}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('aR',new T.BufferAttribute(r,3));
- const m=new T.ShaderMaterial({uniforms:{uH:{value:ht},uCls:cls,uTint:{value:null},uCamP:dome.material.uniforms.uCamP,uWind:U.uWind,uT:U.uT,uSun:U.uSun,uSunC:U.uSunC},side:T.DoubleSide,
-  vertexShader:`uniform sampler2D uH,uCls,uTint;uniform vec3 uCamP,uWind,uSun,uSunC;uniform float uT;attribute vec3 aR;varying vec3 vC;
+ const m=new T.ShaderMaterial({uniforms:{uH:{value:ht},uCls:cls,uTint:{value:null},uCamP:dome.material.uniforms.uCamP,uWind:U.uWind,uT:U.uT,uSun:U.uSun,uSunC:U.uSunC,uLit:U.uLit,uSea:U.uSea},side:T.DoubleSide,
+  vertexShader:`uniform sampler2D uH,uCls,uTint;uniform vec3 uCamP,uWind,uSun,uSunC,uLit,uSea;uniform float uT;attribute vec3 aR;varying vec3 vC;
 float gh(vec2 w){vec2 f=vec2(w.x+300.,560.-w.y),i=floor(f),t=f-i;ivec2 q=ivec2(clamp(i,vec2(0.),vec2(598.,1118.)));float a=texelFetch(uH,q,0).r,b=texelFetch(uH,q+ivec2(1,0),0).r,c=texelFetch(uH,q+ivec2(0,1),0).r,d=texelFetch(uH,q+ivec2(1,1),0).r;return mix(mix(a,b,t.x),mix(c,d,t.x),t.y);}
 void main(){const float TILE=26.;vec2 w=uCamP.xz+mod(position.xz-uCamP.xz+TILE*.5,TILE)-TILE*.5;float d=distance(w,uCamP.xz);vec2 uv=vec2((w.x+300.5)/600.,(560.5-w.y)/1120.);vec4 c=texture2D(uCls,uv);
  float k=clamp(1.-c.r-c.g-c.b-c.a,0.,1.)*smoothstep(TILE*.5,TILE*.5-5.,d)*smoothstep(.5,1.4,d),hh=(.06+.17*aR.x*aR.x)*k,an=aR.y*6.283;vec2 sd=vec2(cos(an),sin(an))*(.011+.012*aR.z);vec3 p=vec3(w.x,gh(w)-.01,w.y);
  if(position.y<.5)p.xz-=sd;else if(position.y<1.5)p.xz+=sd;else{p.y+=hh;float ph=dot(w,vec2(.7,.9))+aR.z*6.;p.xz+=(uWind.xz*(.014+.01*sin(uT*2.6+ph))+vec2(cos(an*1.7),sin(an*1.7))*.25+uWind.y*.012*vec2(sin(uT*7.+ph*3.),cos(uT*6.+ph*2.)))*hh;}
- vC=texture2D(uTint,uv).rgb*vec3(.96,1.12,.7)*(position.y>1.5?1.22+.2*aR.z:.72)*(.8+.25*uSunC);gl_Position=k<.03?vec4(0.,0.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.);}`,
+ vec3 tc=texture2D(uTint,uv).rgb*vec3(.96,1.12,.7);tc=mix(tc,dot(tc,vec3(.3,.59,.11))*vec3(1.75,1.32,.62),uSea.x*.8);tc=mix(tc,vec3(.72,.80,.86),uSea.y*.75);vC=tc*(position.y>1.5?1.22+.2*aR.z:.72)*1.05*uLit;gl_Position=k<.03?vec4(0.,0.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.);}`,
   fragmentShader:`varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.);\n#include <colorspace_fragment>\n}`});
  grass=new T.Mesh(g,m);grass.frustumCulled=false;grass.visible=false;sc.add(grass);
  (async()=>{const b=await(await fetch('clean.webp')).blob(),im=new Image();im.src=URL.createObjectURL(b);await im.decode();const x=new T.Texture(im);x.colorSpace=T.SRGBColorSpace;x.magFilter=x.minFilter=T.LinearFilter;x.generateMipmaps=false;x.needsUpdate=true;m.uniforms.uTint.value=x;grass.ready=1;redraw&&redraw()})().catch(()=>{});redraw&&redraw()}catch(e){console.warn('fx world',e)}};
 const KIND={sand:[30,[.86,.78,.6],4.6,1,.05,.9],bare:[18,[.62,.5,.38],1.6,.12,.16,1.7],water:[34,[.9,.95,1],5.4,1,.045,1],fairway:[10,[.3,.38,.16],2.4,1,.04,.7],rough:[12,[.33,.38,.18],2.6,1,.045,.7],tee:[8,[.3,.38,.16],2.2,1,.04,.6]};
 FX.puff=(kind,p,dir)=>{const K=KIND[kind];if(!FX.ok||!K||!p)return;const g=puffs.geometry.attributes,N=g.aB.count;for(let i=0;i<K[0];i++){const k=pn++%N,a=Math.random()*6.283,r=Math.random(),up=K[2]*(.45+.55*Math.random()),sp=K[2]*.35*r;g.position.setXYZ(k,p.x,p.y+.05,p.z);g.aV.setXYZ(k,Math.cos(a)*sp+(dir?dir.x*K[2]*.5:0),up*K[3]+(1-K[3])*.6,Math.sin(a)*sp+(dir?dir.z*K[2]*.5:0));g.aB.setXYZW(k,U.uT.value,K[5]*(.6+.4*Math.random()),K[3],K[4]*(.6+.8*Math.random()));const s=.8+.4*Math.random();g.aC.setXYZ(k,K[1][0]*s,K[1][1]*s,K[1][2]*s)}for(const k of['position','aV','aB','aC'])g[k].needsUpdate=true};
 // advance the clock. Returns true when the picture should be drawn again (about 30 times a second)
-FX.tick=now=>{if(!FX.ok||(window.APP&&APP.S.fx===false))return false;{const d=Math.min(2000,now-seen);seen=now;beat=beat*.85+d*.15;gap=beat>45?cl(beat*6,200,1600):33;if(beat>240){hold=now+20000;beat=60;holds++}if(now-perfAt>15000&&now>hold){if(perfAt){try{const gl=rn.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info'),P={fps:Math.round(1000/beat),holds,dpr:+rn.getPixelRatio().toFixed(2),w:innerWidth,h:innerHeight,gpu:x?String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)).slice(0,60):'',at:new Date().toISOString().slice(0,16)},o=APP.S.perf;if(!o||Math.abs(o.fps-P.fps)>4||o.holds!=P.holds){APP.S.perf=P;APP.save()}}catch(e){}}perfAt=now}}if(now<hold||now-last<gap)return false;const dt=Math.min(.1,(now-last)/1000);last=now;U.uT.value+=dt;U.uCO.value.x-=env.wx*2.4*dt/U.uCS.value;U.uCO.value.y-=env.wz*2.4*dt/U.uCS.value;return true};
-FX.render=(r,s,c)=>{if(FX.pre)FX.pre(r,c);if(!FX.ok){r.render(s,c);return}const t0=performance.now();try{dome.position.copy(c.position);dome.material.uniforms.uCamP.value.copy(c.position);r.getDrawingBufferSize(V2);leaves.material.uniforms.uPx.value=V2.y*c.projectionMatrix.elements[5]*.5;leaves.visible=puffs.visible=!(window.APP&&APP.S.fx===false);if(grass)grass.visible=!!grass.ready&&!FX.bald&&dome.visible&&c.position.y-ENG.gz(c.position.x,-c.position.z)<45;
+FX.tick=now=>{if(!FX.ok||(window.APP&&APP.S.fx===false))return false;{const d=Math.min(2000,now-seen);seen=now;beat=beat*.85+d*.15;gap=beat>45?cl(beat*6,200,1600):33;if(beat>240){hold=now+20000;beat=60;holds++}if(now-perfAt>15000&&now>hold){if(perfAt){try{const gl=rn.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info'),P={fps:Math.round(1000/beat),holds,dpr:+rn.getPixelRatio().toFixed(2),w:innerWidth,h:innerHeight,gpu:x?String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)).slice(0,60):'',at:new Date().toISOString().slice(0,16)},o=APP.S.perf;if(!o||Math.abs(o.fps-P.fps)>4||o.holds!=P.holds){APP.S.perf=P;APP.save()}}catch(e){}}perfAt=now}}if(now<hold||now-last<gap)return false;const dt=Math.min(.1,(now-last)/1000);last=now;U.uT.value+=dt;U.uCO.value.x-=env.wx*2.4*dt/U.uCS.value;U.uCO.value.y-=env.wz*2.4*dt/U.uCS.value;try{FX.live&&FX.live(dt)}catch(e){FX.live=null;console.warn('live',e)}return true};
+FX.render=(r,s,c)=>{if(FX.pre)FX.pre(r,c);{const w=window.WORLD3&&WORLD3.water;if(w&&s.fog){w.uniforms.fogColor.value.copy(s.fog.color);w.uniforms.uFog.value.set(s.fog.near,s.fog.far)}}if(!FX.ok){r.render(s,c);return}const t0=performance.now();try{dome.position.copy(c.position);dome.material.uniforms.uCamP.value.copy(c.position);r.getDrawingBufferSize(V2);leaves.material.uniforms.uPx.value=V2.y*c.projectionMatrix.elements[5]*.5;leaves.visible=puffs.visible=!(window.APP&&APP.S.fx===false);if(grass)grass.visible=!!grass.ready&&!FX.bald&&dome.visible&&c.position.y-ENG.gz(c.position.x,-c.position.z)<45;
  if(!FX.post||!leaves.visible){r.render(s,c);cost=cost*.8+(performance.now()-t0)*.2;FX.ms=cost;return}if(!rt||rt.width!=V2.x||rt.height!=V2.y){if(rt)rt.dispose();rt=new T.WebGLRenderTarget(V2.x,V2.y,{samples:r.getPixelRatio()>1.5?2:4});rt.texture.colorSpace=T.SRGBColorSpace;pm.uniforms.tD.value=rt.texture}
  r.setRenderTarget(rt);r.render(s,c);r.setRenderTarget(null);r.render(ps,pcam);cost=cost*.8+(performance.now()-t0)*.2;FX.ms=cost}catch(e){console.warn('fx render',e);FX.post=false;r.setRenderTarget(null);r.render(s,c)}};
 FX.dbg=()=>({grass:grass&&[!!grass.ready,grass.visible],ts:U.uTS.value});
