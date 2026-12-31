@@ -112,6 +112,8 @@ E.options=(h,a,pin,mid,tee,st='smart')=>{const ds=[dir(a,pin)];if(mid)ds.push(di
   for(let t=lo-.2;t<=hi+.2;t+=.045)tr(t);if(best){const t0=best.t;tr(t0-.015);tr(t0+.015);tr(t0+.03);tr(t0-.03);out.push(best)}}
  return out.sort((x,y)=>x.r.cost-y.r.cost)};
 const plays=(h,a,p,tr)=>D(a,p)*E.eff(h,dir(a,p),tr).k;
+// how far a shot to p plays: wind along the line, and the climb or drop for a mid-iron
+E.playsTo=(h,a,p)=>{const d=plays(h,a,p),B=E.bag().filter(c=>c.i!=0),c=[...B].reverse().find(x=>x.c>=d)||B[0];return d+(c?adj(c,rise(a,p)):0)};
 E.reach=(h,a,p)=>{const b=E.bag().find(c=>c.i!=0);return plays(h,a,p)+(b?adj(b,rise(a,p)):0)<=(b?.c||0)+6};
 E.pick=(h,a,p,tee,tr='s')=>{const B=E.bag(),pl=plays(h,a,p,tr),dz=rise(a,p),ok=B.filter(x=>E.carry(x,tr)+E.roll(x,tr)/2>=pl+adj(x,dz,tr)-3&&(x.i!=0||tee));return ok[ok.length-1]||B.find(x=>x.i!=0)||B[0]};
 E.chain=(h,a,n=3,st=S.st)=>{const pin=E.pin(h),T=[];for(let i=0;i<n;i++){const can=E.reach(h,a,pin);if(can&&D(a,pin)<120)break;const o=E.options(h,a,pin,null,false,st)[0];if(!o||can&&E.risk(h,a,pin,pin,E.pick(h,a,pin),true,{},st).cost<=o.r.cost+.25)break;T.push(o.b);a=o.b}return T};

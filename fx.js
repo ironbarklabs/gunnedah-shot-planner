@@ -2,9 +2,9 @@
 (function(){
 const FX={ok:false,post:true,fly:false},RAD=Math.PI/180,LAT=-30.992,LON=150.2426,BR=[5.8e-6,13.5e-6,33.1e-6],BM=5e-6,HA=8400,cl=(v,a,b)=>v<a?a:v>b?b:v;
 let T,rn,sc,light,hemi,dome,rt,ps,pm,pcam,leaves,puffs,grass,perfAt=0,holds=0,pn=0,last=0,gap=33,cost=8,seen=0,beat=16,hold=0,env={wx:0,wz:0,sp:0,rain:0},pf=null,pp=null,V2;
-const U=FX.U={uT:{value:0},uWind:{value:null},uSun:{value:null},uSunC:{value:null},uCO:{value:null},uCov:{value:null},uCT:{value:null},uCS:{value:5200},uCH:{value:1400},uCSh:{value:.3},uCan:{value:null},uTS:{value:0},uNK:{value:0},uN0:{value:null},uN1:{value:null},uN2:{value:null},uN3:{value:null},uN4:{value:null}};
+const U=FX.U={uT:{value:0},uWind:{value:null},uSun:{value:null},uSunC:{value:null},uCO:{value:null},uCov:{value:null},uCT:{value:null},uCS:{value:5200},uCH:{value:1400},uCSh:{value:.3},uCan:{value:null},uTS:{value:0},uSM:{value:null},uNK:{value:0},uN0:{value:null},uN1:{value:null},uN2:{value:null},uN3:{value:null},uN4:{value:null}};
 // one noise field drives the clouds in the sky and their shadows on the ground, so a shadow sits under its cloud
-FX.NOISE=`uniform sampler2D uCT,uCan;uniform vec2 uCO,uCov;uniform float uCS,uCH,uCSh,uTS;
+FX.NOISE=`uniform sampler2D uCT,uCan,uSM;uniform vec2 uCO,uCov;uniform float uCS,uCH,uCSh,uTS;
 float cloudD(vec2 xz){return smoothstep(uCov.x,uCov.y,texture2D(uCT,xz/uCS+uCO).r);}
 float cloudS(vec2 xz){return smoothstep(uCov.x-.05,uCov.y+.08,texture2D(uCT,xz/uCS+uCO).g);}
 `;
@@ -63,7 +63,7 @@ FX.init=(T_,rn_,sc_,light_,hemi_)=>{try{T=T_;rn=rn_;sc=sc_;light=light_;hemi=hem
 // wind, sun and cloud for a hole at its tee time
 FX.env=h=>{if(!FX.ok)return;try{const S=APP.S,w=ENG.wind(h)||{dir:0,kmh:0},v=w.kmh/3.6,a=(w.dir+180)*RAD;env={wx:Math.sin(a)*v,wz:-Math.cos(a)*v,sp:v,rain:w.rain||0};U.uWind.value.set(env.wx,v,env.wz);
  const date=/^\d{4}-\d\d-\d\d/.test(S.date||'')?S.date.slice(0,10):new Date().toISOString().slice(0,10);let s=sunAt(date,ENG.when(h));if(!(s.el>9*RAD))s=sunAt(date,600);if(!(s.el>9*RAD))s={el:.7,az:1};
- U.uSun.value.set(Math.sin(s.az)*Math.cos(s.el),Math.sin(s.el),-Math.cos(s.az)*Math.cos(s.el));const m=airmass(Math.sin(s.el)),tr=BR.map(b=>Math.exp(-(b+BM)*HA*m)),k=.55+.45*Math.sin(s.el);U.uSunC.value.setRGB(tr[0],tr[1],tr[2]);
+ U.uSun.value.set(Math.sin(s.az)*Math.cos(s.el),Math.sin(s.el),-Math.cos(s.az)*Math.cos(s.el));sunMap();const m=airmass(Math.sin(s.el)),tr=BR.map(b=>Math.exp(-(b+BM)*HA*m)),k=.55+.45*Math.sin(s.el);U.uSunC.value.setRGB(tr[0],tr[1],tr[2]);
  if(light){light.position.copy(U.uSun.value).multiplyScalar(600);light.color.setRGB(tr[0]/tr[0],tr[1]/tr[0],tr[2]/tr[0]);light.intensity=2.6*(.6+.4*k)}
  const hz=[0,1].map(i=>atmo(.035,i?.55:-.35,Math.sin(s.el))),hc=[0,1,2].map(i=>(hz[0][i]+hz[1][i])/2);if(sc.fog)sc.fog.color.setRGB(hc[0],hc[1],hc[2]);if(sc.background&&sc.background.isColor)sc.background.setRGB(hc[0],hc[1],hc[2]);
  if(hemi){const z=atmo(1,Math.sin(s.el),Math.sin(s.el));hemi.color.setRGB(.72+z[0]*.5,.76+z[1]*.5,.78+z[2]*.5)}
@@ -84,12 +84,16 @@ vec3 hexT(sampler2D t,vec2 uv){vec2 dx=dFdx(uv),dy=dFdy(uv),sk=mat2(1.,0.,-.5773
 // ---- things built from the course data: tree shadows and grass ----
 // The 2011 photo carries its own shadows. Matching them against the lidar canopy puts that flight at about 11:20 am: sun 61 degrees up, bearing 46.
 // So the ground is relit: the old shadow is lifted where the canopy says it fell, and a new one is laid where today's sun puts it.
-FX.SHADE=`{float gdS=distance(vGW,cameraPosition);if(uTS>0.&&gdS<260.){vec2 sd=normalize(uSun.xz+vec2(1e-5));float tn=uSun.y/max(.05,length(uSun.xz)),sn=0.;
- for(int i=0;i<8;i++){float s=1.5+float(i*i)*.62+float(i)*.1;vec2 w=vGW.xz+sd*s;vec4 c=texture2D(uCan,vec2((w.x+300.5)/600.,(560.5-w.y)/1120.));float rh=s*tn;sn=max(sn,clamp((c.r*63.75-rh)/2.5,0.,1.)*step(c.g*63.75,rh+1.));}
- float so=texture2D(uCan,vec2((vGW.x+300.5)/600.,(560.5-vGW.z)/1120.)).b;diffuseColor.rgb*=mix(1.,(1.-.38*sn)/(1.-.3*so),(1.-smoothstep(180.,260.,gdS))*uTS);}}`;
+// The shadow of every crown is laid out once for the sun's position (sunMap), so a pixel only has to look it up.
+FX.SHADE=`{float gdS=distance(vGW,cameraPosition);if(uTS>0.&&gdS<900.){vec2 su=vec2((vGW.x+300.5)/600.,(560.5-vGW.z)/1120.);float sn=texture2D(uSM,su).r,so=texture2D(uCan,su).b*(1.-uCK);diffuseColor.rgb*=mix(1.,(1.-mix(.38,.5,uCK)*sn)/(1.-.3*so),(1.-smoothstep(700.,900.,gdS))*uTS);}}`;
+let smK='',smD=null;function sunMap(){if(!smD||!U.uSun.value)return;const v=U.uSun.value,h=Math.hypot(v.x,v.z)||1e-4,tn=Math.max(.3,v.y/h),dx=-v.x/h,dy=v.z/h,k=[tn.toFixed(2),dx.toFixed(2),dy.toFixed(2)].join();if(k==smK)return;smK=k;const{TH,TB,GW,GH}=smD,a=new Float32Array(GW*GH),b=new Float32Array(GW*GH);
+ for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const q=j*GW+i,t=TH[q];if(t<1.5)continue;const s1=t/tn,s0=Math.min(s1-.5,Math.max(0,(TB[q]-1)/tn));for(let s=s0;s<=s1;s+=1){const x=Math.round(i+dx*s),y=Math.round(j+dy*s);if(x<0||y<0||x>=GW||y>=GH)continue;const w=Math.min(1,(t-s*tn)/2.5+.25),p=y*GW+x;if(w>a[p])a[p]=w}}
+ // the sun is not a point: soften the edge
+ const K=[.06,.24,.4,.24,.06];for(let j=0;j<GH;j++)for(let i=2;i<GW-2;i++){const q=j*GW+i;b[q]=a[q-2]*K[0]+a[q-1]*K[1]+a[q]*K[2]+a[q+1]*K[3]+a[q+2]*K[4]}const d=new Uint8Array(GW*GH);for(let j=2;j<GH-2;j++)for(let i=0;i<GW;i++){const q=j*GW+i;d[q]=255*(b[q-2*GW]*K[0]+b[q-GW]*K[1]+b[q]*K[2]+b[q+GW]*K[3]+b[q+2*GW]*K[4])}
+ const t=new T.DataTexture(d,GW,GH,T.RedFormat);t.magFilter=t.minFilter=T.LinearFilter;t.unpackAlignment=1;t.needsUpdate=true;U.uSM.value?.dispose();U.uSM.value=t}
 FX.world=(E,cls,redraw)=>{if(!FX.ok||FX.wd)return;FX.wd=1;try{const{TH,TB,GW,GH,GZ}=E._,d=new Uint8Array(GW*GH*4),el=61*RAD,az=46*RAD,sx=Math.sin(az),sy=Math.cos(az),tn=Math.tan(el),SS=[1.5,3,5,8,12,17,23,31];
  for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const k=j*GW+i;let m=0;for(const s of SS){const x=Math.round(i+sx*s),y=Math.round(j+sy*s);if(x<0||y<0||x>=GW||y>=GH)continue;const q=y*GW+x,v=(TH[q]-s*tn)/2.5;if(v>m&&TB[q]<s*tn+1)m=v}d[k*4]=Math.min(255,TH[k]*4);d[k*4+1]=Math.min(255,TB[k]*4);d[k*4+2]=Math.min(1,m)*255;d[k*4+3]=255}
- const ct=new T.DataTexture(d,GW,GH,T.RGBAFormat);ct.magFilter=ct.minFilter=T.LinearFilter;ct.needsUpdate=true;U.uCan.value=ct;U.uTS.value=1;
+ const ct=new T.DataTexture(d,GW,GH,T.RGBAFormat);ct.magFilter=ct.minFilter=T.LinearFilter;ct.needsUpdate=true;U.uCan.value=ct;smD={TH,TB,GW,GH};smK='';sunMap();U.uTS.value=1;
  const ht=new T.DataTexture(GZ,GW,GH,T.RedFormat,T.FloatType);ht.magFilter=ht.minFilter=T.NearestFilter;ht.needsUpdate=true;
  // grass in the rough: 42,000 blades in a 26 m tile that stays put in the world and wraps round the camera. Each blade takes the colour of the photo under it
  const N=42000,TILE=26,p=new Float32Array(N*9),r=new Float32Array(N*9);for(let i=0;i<N;i++){const x=Math.random()*TILE,z=Math.random()*TILE,a=Math.random(),b=Math.random(),c=Math.random();for(let v=0;v<3;v++){p.set([x,v,z],i*9+v*3);r.set([a,b,c],i*9+v*3)}}
@@ -100,10 +104,10 @@ float gh(vec2 w){vec2 f=vec2(w.x+300.,560.-w.y),i=floor(f),t=f-i;ivec2 q=ivec2(c
 void main(){const float TILE=26.;vec2 w=uCamP.xz+mod(position.xz-uCamP.xz+TILE*.5,TILE)-TILE*.5;float d=distance(w,uCamP.xz);vec2 uv=vec2((w.x+300.5)/600.,(560.5-w.y)/1120.);vec4 c=texture2D(uCls,uv);
  float k=clamp(1.-c.r-c.g-c.b-c.a,0.,1.)*smoothstep(TILE*.5,TILE*.5-5.,d)*smoothstep(.5,1.4,d),hh=(.06+.17*aR.x*aR.x)*k,an=aR.y*6.283;vec2 sd=vec2(cos(an),sin(an))*(.011+.012*aR.z);vec3 p=vec3(w.x,gh(w)-.01,w.y);
  if(position.y<.5)p.xz-=sd;else if(position.y<1.5)p.xz+=sd;else{p.y+=hh;float ph=dot(w,vec2(.7,.9))+aR.z*6.;p.xz+=(uWind.xz*(.014+.01*sin(uT*2.6+ph))+vec2(cos(an*1.7),sin(an*1.7))*.25+uWind.y*.012*vec2(sin(uT*7.+ph*3.),cos(uT*6.+ph*2.)))*hh;}
- vC=texture2D(uTint,uv).rgb*vec3(1.18,1.04,.52)*(position.y>1.5?1.22+.2*aR.z:.72)*(.8+.25*uSunC);gl_Position=k<.03?vec4(0.,0.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.);}`,
+ vC=texture2D(uTint,uv).rgb*vec3(.96,1.12,.7)*(position.y>1.5?1.22+.2*aR.z:.72)*(.8+.25*uSunC);gl_Position=k<.03?vec4(0.,0.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.);}`,
   fragmentShader:`varying vec3 vC;void main(){gl_FragColor=vec4(vC,1.);\n#include <colorspace_fragment>\n}`});
  grass=new T.Mesh(g,m);grass.frustumCulled=false;grass.visible=false;sc.add(grass);
- (async()=>{const b=await(await fetch('tint.jpg')).blob(),im=new Image();im.src=URL.createObjectURL(b);await im.decode();const x=new T.Texture(im);x.colorSpace=T.SRGBColorSpace;x.magFilter=x.minFilter=T.LinearFilter;x.generateMipmaps=false;x.needsUpdate=true;m.uniforms.uTint.value=x;grass.ready=1;redraw&&redraw()})().catch(()=>{});redraw&&redraw()}catch(e){console.warn('fx world',e)}};
+ (async()=>{const b=await(await fetch('clean.webp')).blob(),im=new Image();im.src=URL.createObjectURL(b);await im.decode();const x=new T.Texture(im);x.colorSpace=T.SRGBColorSpace;x.magFilter=x.minFilter=T.LinearFilter;x.generateMipmaps=false;x.needsUpdate=true;m.uniforms.uTint.value=x;grass.ready=1;redraw&&redraw()})().catch(()=>{});redraw&&redraw()}catch(e){console.warn('fx world',e)}};
 const KIND={sand:[30,[.86,.78,.6],4.6,1,.05,.9],bare:[18,[.62,.5,.38],1.6,.12,.16,1.7],water:[34,[.9,.95,1],5.4,1,.045,1],fairway:[10,[.3,.38,.16],2.4,1,.04,.7],rough:[12,[.33,.38,.18],2.6,1,.045,.7],tee:[8,[.3,.38,.16],2.2,1,.04,.6]};
 FX.puff=(kind,p,dir)=>{const K=KIND[kind];if(!FX.ok||!K||!p)return;const g=puffs.geometry.attributes,N=g.aB.count;for(let i=0;i<K[0];i++){const k=pn++%N,a=Math.random()*6.283,r=Math.random(),up=K[2]*(.45+.55*Math.random()),sp=K[2]*.35*r;g.position.setXYZ(k,p.x,p.y+.05,p.z);g.aV.setXYZ(k,Math.cos(a)*sp+(dir?dir.x*K[2]*.5:0),up*K[3]+(1-K[3])*.6,Math.sin(a)*sp+(dir?dir.z*K[2]*.5:0));g.aB.setXYZW(k,U.uT.value,K[5]*(.6+.4*Math.random()),K[3],K[4]*(.6+.8*Math.random()));const s=.8+.4*Math.random();g.aC.setXYZ(k,K[1][0]*s,K[1][1]*s,K[1][2]*s)}for(const k of['position','aV','aB','aC'])g[k].needsUpdate=true};
 // advance the clock. Returns true when the picture should be drawn again (about 30 times a second)
