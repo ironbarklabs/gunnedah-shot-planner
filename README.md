@@ -13,7 +13,7 @@ Run it locally: `python -m http.server 8080` in this folder, then open http://lo
 - **Fly over and My plan:** flights that start behind the tee and steer round the trees. My plan stops on each shot with the club, the front, flag and back distances and where to aim.
 - **Walk:** the course at eye height with a laser rangefinder.
 - **Round:** a plan for all 18 with a green, amber or red light on each flag, pin sheets, and one button to fly the whole plan from 1 to 18.
-- **Bag:** your clubs and distances, and a strike sound per kind of club. Record your own club or drop in a sound file; recordings stay in your browser.
+- **Bag:** your clubs and distances, six outfits for the golfer, and a strike sound per kind of club. Record your own club or drop in a sound file; recordings stay in your browser.
 - **Around the course:** streets, footpaths, the boundary fence, the clubhouse and the big golf ball at Links Road and George Street.
 
 Flag positions are made up, not the club's pin sheet. The default strike sounds are modelled, not recordings.
@@ -35,6 +35,8 @@ The helper listens on port 921 for any connector that speaks GSPro's Open Connec
 - Dams and boundary: OpenStreetMap contributors, ODbL
 - Streets and footpaths around the course: OpenStreetMap contributors, ODbL, moved onto the bitumen in the air photo
 - Game-feel, camera, audio-mix and profiling practice follows two open skill packs: gamedev-skills/awesome-gamedev-agent-skills (Apache-2.0) and majidmanzarpour/threejs-game-skills (MIT). Practice only; no code or assets were taken from either
+- Garden plants, tussocks and sandstone: Poly Haven scans, CC0, by James Ray Cock, Jenelle van Heerden, Rico Cilliers, Rob Tuytel and Dario Barresi, thinned for the web
+- Grass blades follow the procedural-grass-threejs skill by CK42BB, MIT
 - Ground textures: ambientCG Grass004 and TerraBrush demo set, CC0
 - Forecast: open-meteo.com
 - 3D: three.js r160, MIT
