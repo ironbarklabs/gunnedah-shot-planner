@@ -35,6 +35,7 @@ The helper listens on port 921 for any connector that speaks GSPro's Open Connec
 - Dams and boundary: OpenStreetMap contributors, ODbL
 - Streets and footpaths around the course: OpenStreetMap contributors, ODbL, moved onto the bitumen in the air photo
 - Game-feel, camera, audio-mix and profiling practice follows two open skill packs: gamedev-skills/awesome-gamedev-agent-skills (Apache-2.0) and majidmanzarpour/threejs-game-skills (MIT). Practice only; no code or assets were taken from either
+- Driver and iron strike recordings: OpenFairway (github.com/digitalhand/openfairway), MIT, see licences/openfairway-MIT.txt
 - Garden plants, tussocks and sandstone: Poly Haven scans, CC0, by James Ray Cock, Jenelle van Heerden, Rico Cilliers, Rob Tuytel and Dario Barresi, thinned for the web
 - Grass blades follow the procedural-grass-threejs skill by CK42BB, MIT
 - Ground textures: ambientCG Grass004 and TerraBrush demo set, CC0
