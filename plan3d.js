@@ -72,8 +72,8 @@ function level(){if(!desc.lite){if(fz)K.glow(APP.S.h,fz=0,[0,0],1);near1=-1;retu
  let j=0,m=9;desc.L.forEach((l,i)=>{const s=scr(...l.b),d=(s?Math.max(Math.abs(s[0]-W/2)/W,Math.abs(s[1]-H*.45)/H/.9)*2:9)-(i==held?.7:0);if(d<m){m=d;j=i}});if(j==held)m+=.7;
  const ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},w=across(c),lo=Math.min(wide()*1.35,far0*.84),hi=Math.min(wide()*2.1,far0*.97),f=(1-ss(lo,hi,w))*(1-ss(.82,1.05,m)),on=near1>=0?f>.3:f>.6,n=on?j:-1;
  if(n!=near1){near1=n;setTimeout(()=>APP.near(n),0)}
- const l=desc.L[j],g=l.fin||APP.S.view!='both'&&APP.S.view!='photo'||APP.hush?0:f;if(Math.abs(g-fz)>.004||g>0&&(Math.abs(l.b[0]-lb[0])+Math.abs(l.b[1]-lb[1])>.3)){fz=g;lb=l.b.slice();K.glow(APP.S.h,g,l.b,92);dirty=Math.max(dirty,2)}}
-let lb=[0,0];
+ const l=desc.L[j],g=APP.S.view!='both'&&APP.S.view!='photo'||APP.hush?0:f;const lc=g>.01?APP.loc(l,j):null;if(Math.abs(g-fz)>.004||g>0&&(Math.abs(l.b[0]-lb[0])+Math.abs(l.b[1]-lb[1])>.3||(lc?.k||'')!=lk)){fz=g;lk=lc?.k||'';lb=l.b.slice();K.glow(APP.S.h,g,l.b,92,lc);dirty=Math.max(dirty,2)}}
+let lb=[0,0],lk='';
 // what the flat map is showing, seen from straight above
 const flat=V=>{const x=V.u*V.R[0]+(V.v+V.oy/V.k)*V.U[0],y=V.u*V.R[1]+(V.v+V.oy/V.k)*V.U[1];return{x,y,h:Math.atan2(V.U[0],V.U[1]),p:0,r:H/2/(V.k*Math.tan(FOV*RAD/2)),z:zAt(x,y)}};
 const near=(a,b)=>{while(b.h-a.h>Math.PI)b.h-=2*Math.PI;while(b.h-a.h<-Math.PI)b.h+=2*Math.PI;return b};

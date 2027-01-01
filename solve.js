@@ -167,6 +167,13 @@ E.misses=h=>{const G=E.legs(h),X=[];seeded(h+77,()=>{G.slice(0,2).forEach((l,i)=
 // clubs side by side, each on its own best line, scored by the same simulated play that picks the plan
 E.clubs=h=>{const by=new Map();for(const c of E.auto(h,'smart').cand||[]){const l=c.l,m=by.get(l.c.i),o={c:l.c,v:c.v,q:c.q,x:(c.v+c.x)/2,fw:l.r.fw,tr:l.r.tr,wa:l.r.wa,fin:l.fin,left:l.fin?0:D(l.b,E.pin(h)),P:c.P,l};if(!m||o.q<m.q)by.set(l.c.i,o)}const O=[...by.values()].sort((a,b)=>a.q-b.q);if(O.length){const b=O[0],v0=b.v;for(const o of O)o.v=v0+o.x-b.x}for(const o of O.slice(0,7)){const z=E.legVal(h,o.l,0);o.trees=z.trees;o.tr=z.tr;o.wa=z.wa;o.fw=z.fw}return O};
 // how much worse each square is than the best square at the same distance
+// the ground round one landing spot, scored from where the shot was struck. gain: strokes gained, where nought is what the best shot from
+// there averages. Otherwise strokes lost against the best place the same distance from the flag. Water and out of bounds carry their penalty.
+E.base=(h,l,i)=>{const lie=!i&&!S.ball[h]?5:lieAt(l.a),v=best1(h,l.a,lie,lie==5);E.solve(h);return v>90?null:v-1};
+const here=(h,x,y,a,b0)=>{const k=idx(x,y);if(k<0)return null;if(R[k]==3)return b0==null?null:b0+2;if(R[k]==2){const d=D(a,[x,y]);for(let q=3;q<d;q+=3){const u=1-q/d,p=[a[0]+(x-a[0])*u,a[1]+(y-a[1])*u],kk=idx(...p);if(kk>=0&&R[kk]!=2&&R[kk]!=3)return 1+M.V[code(...p)]}return b0==null?null:b0+2}const c=code(x,y);return c>=M.n+NS+NP?null:M.V[c]};
+E.gain=(h,l,i,p)=>{const b=E.base(h,l,i),v=b==null?null:here(h,p[0],p[1],l.a,b);return v==null?null:b-v};
+E.local=(h,l,i,gain,c,rad)=>{const b=E.base(h,l,i),O=[],s=4,B=new Float32Array(200).fill(99);if(b==null)return O;for(let y=Math.ceil((c[1]-rad)/s)*s;y<=c[1]+rad;y+=s)for(let x=Math.ceil((c[0]-rad)/s)*s;x<=c[0]+rad;x+=s){if(D(c,[x,y])>rad)continue;const v=here(h,x,y,l.a,b);if(v==null)continue;if(gain)O.push([x,y,b-v]);else{const dp=D([x,y],M.pin),q=Math.min(199,Math.floor(dp/4));if(dp<20){O.push([x,y,Math.max(0,v-XV[NS+Math.round(dp*2)]),-1]);continue}if(v<B[q])B[q]=v;O.push([x,y,v,q])}}
+ if(!gain)for(const o of O)if(o[3]>=0)o[2]-=Math.min(B[o[3]],B[o[3]-1]??99,B[o[3]+1]??99);return O};
 E.heat=h=>{const m=E.solve(h),B=new Float32Array(120).fill(99);m.X.forEach((c,i)=>{const b=Math.floor(c[0]/6);if(m.V[i]<B[b])B[b]=m.V[i]});return m.X.map((c,i)=>{const b=Math.floor(c[0]/6);return[c[1],c[2],m.V[i]-Math.min(B[b],B[b-1]??99,B[b+1]??99)]})};
 // ---- simulated play: the plan while the ball is on it, the best shot from wherever it ends up otherwise ----
 const N=E.N,roll2=d=>{if(d<.35||Math.random()<p1(d))return 1;return Math.random()<Math.min(.5,Math.max(.02,(d-3)*.022))?3:2};
