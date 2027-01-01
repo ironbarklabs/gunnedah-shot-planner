@@ -59,19 +59,20 @@ function view(n){const S=APP.S,h=S.h,L=desc.L,a=L[0].a,g=E.pin(h),i=Math.min(des
  if(n==1){const t=dir(a,L[0].b),k=go(a,t,46);return{x:k[0],y:k[1],h:t+.1,p:1.42,r:64,z:zAt(...a)+1.5}}
  if(n==2&&!L[0].fin){const b=(l.fin?L[0]:l).b,t=(l.fin?L[0]:l).t;return{x:b[0],y:b[1],h:t,p:.86,r:135,z:zAt(...b)}}
  if(n==3){const t=dir(L[L.length-1].a,g);return{x:g[0],y:g[1],h:t,p:.98,r:82,z:zAt(...g)}}
- const P=[[...a,0],[...g,5],...L.map(l=>[...l.b,0]),...(HO[h].m&&!S.ball[h]?[[...HO[h].m,0]]:[])];const v=fit(P,dir(a,g),D(a,g)<170?.93:1.02);far0=across(v);return v}
+ const P=[[...a,0],[...g,5],...L.map(l=>[...l.b,0]),...(HO[h].m&&!S.ball[h]?[[...HO[h].m,0]]:[])];const v=fit(P,dir(a,g),D(a,g)<170?.93:1.02);far0=across(v);whole=P;return v}
+let whole=null;
 // ---------- the landing spot up close ----------
 // How much of the course fits across the short side of the screen, in metres, decides how much is drawn. Far out it is a line and two
 // distances. Within reach of a landing spot the arcs, your spread and the strokes-lost colours come up, whoever moved the camera there
-const across=v=>2*v.r*Math.tan(FOV*RAD/2)*Math.min(W,H)/H,wide=()=>W<H?62:104;let far0=300,near1=-1,fz=0;
+const across=v=>2*v.r*Math.tan(FOV*RAD/2)*Math.min(W,H)/H,wide=()=>{const l=desc.L[Math.max(0,near1>=0?near1:desc.active)]||desc.L[0];return Math.min(far0*.76,Math.max(W<H?66:104,2*l.d*Math.tan(l.c.sp*APP.S.spr*RAD)+(W<H?26:60)))};let far0=300,near1=-1,fz=0;
 // the card at the bottom covers part of the screen, so the spot sits a little above the middle
 const lift=v=>(Math.max(150,$('fmb').offsetHeight||0)*.5-18)*v.r*2*Math.tan(FOV*RAD/2)/H/Math.max(.4,Math.cos(v.p));let held=-1;
-function landView(i,keep){const l=desc.L[Math.min(i,desc.L.length-1)],b=l.b,k=Math.min(W,H)/H,t=2*Math.tan(FOV*RAD/2),v=keep?{...c}:{x:0,y:0,h:l.t,p:.74,r:wide()/(t*k),z:0},up=lift(v);v.x=b[0]-Math.sin(v.h)*up;v.y=b[1]-Math.cos(v.h)*up;v.z=zAt(...b);return v}
+function landView(i,keep){const l=desc.L[Math.min(i,desc.L.length-1)],b=l.b,k=Math.min(W,H)/H,t=2*Math.tan(FOV*RAD/2),v=keep?{...(keep===true?c:keep)}:{x:0,y:0,h:l.t,p:.92,r:wide()/(t*k),z:0},up=lift(v);v.x=b[0]-Math.sin(v.h)*up;v.y=b[1]-Math.cos(v.h)*up;v.z=zAt(...b);return v}
 function level(){if(!desc.lite){if(fz)K.glow(APP.S.h,fz=0,[0,0],1);near1=-1;return}// the landing spot nearest the middle of the screen is the one you are looking at
  let j=0,m=9;desc.L.forEach((l,i)=>{const s=scr(...l.b),d=(s?Math.max(Math.abs(s[0]-W/2)/W,Math.abs(s[1]-H*.45)/H/.9)*2:9)-(i==held?.7:0);if(d<m){m=d;j=i}});if(j==held)m+=.7;
- const ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},w=across(c),lo=Math.min(wide()*1.35,far0*.68),hi=Math.min(wide()*2.1,far0*.9),f=(1-ss(lo,hi,w))*(1-ss(.82,1.05,m)),on=near1>=0?f>.3:f>.6,n=on?j:-1;
+ const ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},w=across(c),lo=Math.min(wide()*1.35,far0*.84),hi=Math.min(wide()*2.1,far0*.97),f=(1-ss(lo,hi,w))*(1-ss(.82,1.05,m)),on=near1>=0?f>.3:f>.6,n=on?j:-1;
  if(n!=near1){near1=n;setTimeout(()=>APP.near(n),0)}
- const l=desc.L[j],g=l.fin||APP.S.view!='both'&&APP.S.view!='photo'||APP.hush?0:f;if(Math.abs(g-fz)>.004||g>0&&(Math.abs(l.b[0]-lb[0])+Math.abs(l.b[1]-lb[1])>.3)){fz=g;lb=l.b.slice();K.glow(APP.S.h,g,l.b,46);dirty=Math.max(dirty,2)}}
+ const l=desc.L[j],g=l.fin||APP.S.view!='both'&&APP.S.view!='photo'||APP.hush?0:f;if(Math.abs(g-fz)>.004||g>0&&(Math.abs(l.b[0]-lb[0])+Math.abs(l.b[1]-lb[1])>.3)){fz=g;lb=l.b.slice();K.glow(APP.S.h,g,l.b,92);dirty=Math.max(dirty,2)}}
 let lb=[0,0];
 // what the flat map is showing, seen from straight above
 const flat=V=>{const x=V.u*V.R[0]+(V.v+V.oy/V.k)*V.U[0],y=V.u*V.R[1]+(V.v+V.oy/V.k)*V.U[1];return{x,y,h:Math.atan2(V.U[0],V.U[1]),p:0,r:H/2/(V.k*Math.tan(FOV*RAD/2)),z:zAt(x,y)}};
@@ -99,7 +100,7 @@ function tick(now){const dt=Math.min(.05,(now-last)/1000||.016);{const d=now-las
  let m=0;const k=1-Math.exp(-dt*ease);for(const a of['x','y','h','p','r','z']){const d=q[a]-c[a];m=Math.max(m,Math.abs(d)/(a=='h'||a=='p'?.002:a=='r'?c.r*.001:.05));c[a]+=Math.abs(d)<1e-5?d:d*k}busyCam=m>1;if(m>1)dirty=2;
  if(leaving&&m<9){const f=leaving;leaving=null;f();return}
  if(dirty<=0&&FX.tick(now))dirty=1;   // the breeze: clouds, trees and leaves keep moving while you look
- if(dirty<=0&&!K.trees.fbusy)return;dirty--;setCam(c);level();MV.style.setProperty('--tilt',clamp(Math.cos(c.p),.34,1).toFixed(3));K.trees.fbusy=thin(now);const s=clamp(c.r/75,1,4.5);K.flag.scale.set(s,s,s);K.flag.rotation.y=FX.fy(Math.atan2(K.cam.position.x-K.flag.position.x,K.cam.position.z-K.flag.position.z));FX.fly=false;FX.render(K.rn,K.sc,K.cam);{const f=APP.fine();if(f!=fk&&!grab){fk=f;if(m<=1||!q)setTimeout(APP.live,0);else fk=null}}MK.draw(proj,W,H,MK.boxOf([$('bx'),$('bp'),$('wnd'),$('fab'),$('fmb'),$('dimw'),$('cps'),$('pop')]));$('cps').style.setProperty('--n',-c.h+'rad')}
+ if(dirty<=0&&!K.trees.fbusy)return;dirty--;setCam(c);level();MV.style.setProperty('--tilt',clamp(Math.cos(c.p),.34,1).toFixed(3));K.trees.fbusy=thin(now);const s=clamp(c.r/75,1,4.5);K.flag.scale.set(s,s,s);K.flag.rotation.y=FX.fy(Math.atan2(K.cam.position.x-K.flag.position.x,K.cam.position.z-K.flag.position.z));FX.fly=false;FX.render(K.rn,K.sc,K.cam);{const f=APP.fine();if(f!=fk&&!grab){fk=f;if(m<=1||!q)setTimeout(APP.live,0);else fk=null}}MK.draw(proj,W,H,MK.boxOf([$('gdr'),$('cpl'),$('bx'),$('bp'),$('wnd'),$('fab'),$('fmb'),$('dimw'),$('cps'),$('pop')]));$('cps').style.setProperty('--n',-c.h+'rad')}
 const keep=()=>{const m=C.edge,x=clamp(q.x,-320,310),y=clamp(q.y,-560,570);if(x!=q.x||y!=q.y){q.x=x;q.y=y;vel=null}q.z=zAt(q.x,q.y);q.r=clamp(q.r,16,900)};
 // ---------- touch: one finger moves, two fingers zoom, turn and tilt ----------
 const pts=new Map();let g0=null,moved=0,grab=null,hist=[];const loc=e=>{const b=MV.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
@@ -107,7 +108,7 @@ const plane=(X,Y,z)=>{const{o,d}=ray(X,Y);if(d.y>-.02)return null;const t=(z-o.y
 function begin(){const a=[...pts.values()];g0={a:a.map(p=>p.slice()),c:{...c},w:a.length==1?pick(...a[0]):null,mode:null};if(g0.w)g0.wz=E.gz(...g0.w)}
 MV.addEventListener('pointerdown',e=>{if(!on||e.target.closest('button,#pop,input'))return;try{MV.setPointerCapture(e.pointerId)}catch(x){}q={...c};held=-1;ease=30;vel=null;hist=[];pts.set(e.pointerId,loc(e));if(pts.size==1){moved=0;const t=e.target.closest('[data-t]');grab=null;if(t&&!APP.mode){const i=+t.dataset.t,P=APP.grab(i);if(P){const s=scr(...P),l=loc(e);grab={i,dx:s?s[0]-l[0]:0,dy:s?s[1]-l[1]:0}}}g0c=e.target.closest('[data-act]')}else{moved=99;if(grab){APP.drop(false);grab=null}}begin();if(e.button==2||e.ctrlKey)g0.mode='orbit'});
 let g0c=null;
-MV.addEventListener('pointermove',e=>{if(!on||!pts.has(e.pointerId))return;const p=loc(e),o=pts.get(e.pointerId);moved+=Math.hypot(p[0]-o[0],p[1]-o[1]);pts.set(e.pointerId,p);if(moved<6)return;
+MV.addEventListener('pointermove',e=>{if(!on||!pts.has(e.pointerId))return;const p=loc(e),o=pts.get(e.pointerId);moved+=Math.hypot(p[0]-o[0],p[1]-o[1]);pts.set(e.pointerId,p);if(moved<6)return;whole=null;
  if(grab){const w=pick(p[0]+grab.dx,p[1]+grab.dy);if(w)APP.drag(grab.i,w);return}
  const a=[...pts.values()],A=g0.a;
  if(a.length==1&&g0.c.p>1.18&&g0.mode!='orbit'){setCam(c);const A=ray(...o).d.clone(),B=ray(...p).d,be=v=>Math.atan2(v.x,-v.z),E0=K.cam.position.clone(),h=c.h+be(A)-be(B),pp=clamp(c.p+Math.asin(A.y)-Math.asin(B.y),.6,1.85),s=Math.sin(pp)*c.r;c.h=q.h=h;c.p=q.p=pp;c.x=q.x=E0.x+Math.sin(h)*s;c.y=q.y=-E0.z+Math.cos(h)*s;c.z=q.z=E0.y-Math.cos(pp)*c.r;q.r=c.r;hist=[];dirty=2;return}
@@ -125,7 +126,7 @@ const end=e=>{if(!pts.has(e.pointerId))return;const p=loc(e);pts.delete(e.pointe
  if(pts.size){begin();return}ease=9;if(moved<6&&e.type=='pointerup'){if(g0c&&!APP.mode){APP.act(g0c.dataset.act);return}if(APP.mode=='tree'){APP.tapTree(pickTree(...p));return}const w=pick(...p);if(desc.look&&!desc.lite&&!APP.mode){const f=scr(...E.pin(APP.S.h),1);if(f&&Math.hypot(f[0]-p[0],f[1]-p[1])<30){APP.range(E.pin(APP.S.h));return}const t=pickTree(p[0],p[1],1),o=K.cam.position;if(t&&(!w||t[0]<Math.hypot(w[0]-o.x,w[1]+o.z,E.gz(...w)-o.y)-1)){APP.range(null,t[1]);return}if(w)APP.range(w);return}if(w)APP.tap(w);return}
  if(g0?.a.length==1&&!g0.mode&&hist.length>2){const t=(hist[hist.length-1][0]-hist[0][0])/1000,sx=hist.slice(1).reduce((a,h)=>a+h[1],0),sy=hist.slice(1).reduce((a,h)=>a+h[2],0);if(t>0&&e.timeStamp-hist[hist.length-1][0]<60){let v=[sx/t,sy/t];const m=Math.hypot(...v),mx=c.r*2.2;if(m>mx)v=v.map(x=>x*mx/m);if(m>c.r*.12&&!matchMedia('(prefers-reduced-motion:reduce)').matches)vel=v}}};
 MV.addEventListener('pointerup',end);MV.addEventListener('pointercancel',end);MV.addEventListener('contextmenu',e=>{if(on)e.preventDefault()});
-MV.addEventListener('wheel',e=>{if(!on)return;e.preventDefault();const p=loc(e),w=pick(...p),s=Math.exp(e.deltaY*.0014);q={...q};const r=clamp(q.r*s,16,900),f=1-r/q.r;q.r=r;if(w){q.x+=(w[0]-q.x)*f;q.y+=(w[1]-q.y)*f}ease=14;keep();dirty=2},{passive:false});
+MV.addEventListener('wheel',e=>{whole=null;if(!on)return;e.preventDefault();const p=loc(e),w=pick(...p),s=Math.exp(e.deltaY*.0014);q={...q};const r=clamp(q.r*s,16,900),f=1-r/q.r;q.r=r;if(w){q.x+=(w[0]-q.x)*f;q.y+=(w[1]-q.y)*f}ease=14;keep();dirty=2},{passive:false});
 // ---------- in and out ----------
 window.P3={to(o){goTo({...c,...o},9)},get see(){const g=K?.trees?.fg,o=[];if(g)g.forEach((v,i)=>v<1&&o.push(i));return o},get on(){return on},get want(){return want},get cam(){return c},proj,pick,pickTree,
  // V: the flat map's frame, so the change starts from exactly what was on screen
@@ -135,5 +136,7 @@ window.P3={to(o){goTo({...c,...o},9)},get see(){const g=K?.trees?.fg,o=[];if(g)g
  close(V,done){want=false;if(!on){done?.();return}const off=()=>{MV.style.removeProperty('--tilt');K.glow(APP.S.h,fz=0,[0,0],1);near1=-1;on=false;leaving=null;V3.unmount();MV.classList.remove('d3');box.hidden=true;drop(plan);drop(stat);drop(ghost);plan=stat=ghost=null;ghK=fadeK='';pts.clear();done?.()};if(!V){off();return}goTo(flat(V),7);leaving=()=>{MV.classList.remove('d3');box.style.opacity=0;done?.();done=null;setTimeout(()=>{if(!want)off()},230)}},
  // new plan or hole: redraw, and only move the camera when the hole changed
  set(d,refit){desc=d;if(!on)return;fixed();moving();tint();if(refit)goTo(view(0),4.5);K.trees.fbusy=true;dirty=3},
- view(n){if(on)goTo(view(n),4.8)},land(i){if(on){held=i;goTo(landView(i,near1==i),near1>=0?5:3.6)}},north(){if(!on)return;const v=view(0);goTo(v,6)},trees(){if(on){tk='';tint();thin(0,true);dirty=3}},poke(){dirty=2}};
+ view(n){if(on)goTo(view(n),4.8)},land(i){if(on){whole=null;held=i;goTo(landView(i,near1==i),near1>=0?5:3.6)}},north(){if(!on)return;goTo(near1>=0?landView(near1,false):view(0),6)},
+ // the turn pad: sideways turns, up and down tilts, always about what you are looking at
+ orbit(h,p){if(!on)return;let v={...q,h,p:clamp(p,.02,whole?1.25:1.38)};if(near1<0&&whole){const P=whole,b=desc.L[Math.min(desc.active,desc.L.length-1)].b,r0=view(0).r,f=fit(P,h,v.p);if(f.r>r0*2){f.r=r0*2;f.x=b[0];f.y=b[1];f.z=zAt(...b)}v=f}goTo(near1>=0?landView(near1,v):v,16)},get aim(){return q},trees(){if(on){tk='';tint();thin(0,true);dirty=3}},poke(){dirty=2}};
 }
