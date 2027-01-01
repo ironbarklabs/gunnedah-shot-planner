@@ -12,7 +12,7 @@ Run it locally: `python -m http.server 8080` in this folder, then open http://lo
 - **Play:** swing by touch or by swinging the phone. Real-time ball flight with wind, lie and spin, and TV-style cameras.
 - **Fly over and My plan:** flights that start behind the tee and steer round the trees. My plan stops on each shot with the club, the front, flag and back distances and where to aim.
 - **Walk:** the course at eye height with a laser rangefinder.
-- **Round:** a plan for all 18 with a green, amber or red light on each flag, pin sheets, and one button to fly the whole plan from 1 to 18.
+- **Wind, tees and flags:** tap the wind label. The hole picker shows your average on each hole and flies all 18.
 - **Bag:** your clubs and distances, six outfits for the golfer, and a strike sound per kind of club. Record your own club or drop in a sound file; recordings stay in your browser.
 - **Around the course:** streets, footpaths, the boundary fence, the clubhouse and the big golf ball at Links Road and George Street.
 
