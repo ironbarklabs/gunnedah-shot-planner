@@ -70,7 +70,7 @@ const okAim=(h,b)=>{const k=idx(b[0],b[1]);if(k<0||R[k]||TH[k])return false;for(
 // a line is worth considering when trees would stop a perfect strike less than a third of the time; from trouble every line is
 const open=(p,t,d,c,fin,tr='s')=>{const b=go(p,t,d),rl=E.RL(c,tr,p,b,d),f=FL(c,Math.max(5,d-(fin?rl/2:rl)),tr,rise(p,b));return E.stop(p,t,f,{},Math.max(5,f.Cd-4))<.34};
 // A hole's answers stay good until something they rest on changes: its tee, flag, ball, wind, green edge, the trees or the bag
-let cache={},ac={},sg={},dirty=true;const sig=h=>{S=E.S();return JSON.stringify([S.tee,S.ball[h],S.pin[h],E.wind(h),S.bag,S.spr,S.firm,S.hand,S.tp?.[h],S.gp?.[h],S.th])};
+let cache={},ac={},sg={},dirty=true;const sig=h=>{S=E.S();return JSON.stringify([S.tee,S.ball[h],S.pin[h],E.wind(h),S.bag,S.sk,S.spr,S.firm,S.hand,S.tp?.[h],S.gp?.[h],S.th])};
 const fresh=()=>{if(!dirty)return;dirty=false;for(let h=1;h<19;h++){const k=sig(h);if(sg[h]!==k){sg[h]=k;delete cache[h];for(const t of['safe','smart','go'])delete ac[h+t]}}};
 E.solve=h=>{S=E.S();fresh();const key=h;greenMask(h);if(cache[key]){M=cache[key];wd=M.wd;return M}room(NO);wd=E.wind(h);
  const H=HO[h],pin=E.pin(h),s0=E.start(h),tee=!S.ball[h],pts=[E.tee(h),s0,pin,H.g,...(H.m?[H.m]:[])],x0=Math.min(...pts.map(p=>p[0]))-52,y0=Math.min(...pts.map(p=>p[1]))-52,nx=Math.ceil((Math.max(...pts.map(p=>p[0]))+52-x0)/CS),ny=Math.ceil((Math.max(...pts.map(p=>p[1]))+52-y0)/CS),map=new Int16Array(nx*ny).fill(-1),far=Math.max(D(s0,pin),D(E.tee(h),pin))+6,X=[];

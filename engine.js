@@ -43,7 +43,11 @@ const gr=(x,y)=>{const k=idx(x,y);return k<0?gz(x,y):GZ[k]},rise=(a,b)=>gz(b[0],
 Object.assign(E,{at,th,tb,D,dir,go,RAD,gz,rise});E._={TH,TB,R,GW,GH,GZ,inP,idx,MU,TKR,TKH,trunksNear};E.firm=()=>S.firm||1;E.S=()=>S;
 E.bind=s=>{S=s;E.rebuild();E.clear()};
 let cache={};E.clear=()=>{cache={};E.warm&&E.warm()};
-E.bag=()=>S.bag.map((c,i)=>({n:c[0],c:+c[1]||0,r:+c[2]||0,sp:+c[3]||5,sd:+c[4]||8,ap:+c[5]||28,de:+c[6]||47,la:+c[7]||18,sn:+c[8]||0,i})).filter(c=>c.c>0).sort((a,b)=>b.c-a.c);
+// Spread for a 5, 10 or 15 handicap. Long tee shots: Broadie 2008, direction error 5.4 degrees for scores 70 to 83 and 6.4 for 84 to 97, read
+// off at 80, 85 and 90. Mid-irons: his miss distances from 100 to 150 yards, 8.7% and 12% of the shot. Clubs between are in between.
+const SK={5:[5.6,4.05,.07],10:[6,4.55,.08],15:[6.4,5.05,.09]};
+const skill=B=>{const k=SK[S.sk];if(!k||!B.length)return B;const top=Math.max(...B.map(c=>c.c));for(const c of B){const q=Math.max(0,Math.min(1,(c.c/top-.6)/.4));c.sp=+(k[1]+(k[0]-k[1])*q).toFixed(2);c.sd=Math.max(3,c.c*k[2])}return B};
+E.bag=()=>skill(S.bag.map((c,i)=>({n:c[0],c:+c[1]||0,r:+c[2]||0,sp:+c[3]||5,sd:+c[4]||8,ap:+c[5]||28,de:+c[6]||47,la:+c[7]||18,sn:+c[8]||0,i})).filter(c=>c.c>0).sort((a,b)=>b.c-a.c));
 E.tee0=h=>{const b=C.tees?.[h]?.[S.tee];if(b)return[b[0],b[1]];const H=HO[h],a=H.m||H.g,rest=H.m?D(H.m,H.g):0;return go(a,dir(a,H.t),H.l[S.tee]-rest)};
 // the tee can be moved by hand, hole by hole
 E.tee=h=>S.tp?.[h]||E.tee0(h);

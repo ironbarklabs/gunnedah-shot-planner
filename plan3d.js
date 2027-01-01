@@ -64,7 +64,7 @@ let whole=null;
 // ---------- the landing spot up close ----------
 // How much of the course fits across the short side of the screen, in metres, decides how much is drawn. Far out it is a line and two
 // distances. Within reach of a landing spot the arcs, your spread and the strokes-lost colours come up, whoever moved the camera there
-const across=v=>2*v.r*Math.tan(FOV*RAD/2)*Math.min(W,H)/H,wide=()=>{const l=desc.L[Math.max(0,near1>=0?near1:desc.active)]||desc.L[0];return Math.min(far0*.76,Math.max(W<H?66:104,2*l.d*Math.tan(l.c.sp*APP.S.spr*RAD)+(W<H?26:60)))};let far0=300,near1=-1,fz=0;
+const across=v=>2*v.r*Math.tan(FOV*RAD/2)*Math.min(W,H)/H,wide=()=>{const l=desc.L[Math.max(0,near1>=0?near1:desc.active)]||desc.L[0];return Math.min(far0*.83,Math.max(W<H?66:104,2*l.d*Math.tan(l.c.sp*APP.S.spr*RAD)+(W<H?26:60)))};let far0=300,near1=-1,fz=0;
 // the card at the bottom covers part of the screen, so the spot sits a little above the middle
 const lift=v=>(Math.max(150,$('fmb').offsetHeight||0)*.5-18)*v.r*2*Math.tan(FOV*RAD/2)/H/Math.max(.4,Math.cos(v.p));let held=-1;
 function landView(i,keep){const l=desc.L[Math.min(i,desc.L.length-1)],b=l.b,k=Math.min(W,H)/H,t=2*Math.tan(FOV*RAD/2),v=keep?{...(keep===true?c:keep)}:{x:0,y:0,h:l.t,p:.92,r:wide()/(t*k),z:0},up=lift(v);v.x=b[0]-Math.sin(v.h)*up;v.y=b[1]-Math.cos(v.h)*up;v.z=zAt(...b);return v}
