@@ -449,7 +449,7 @@ function mini(from){if(bmOn)bmap();const box=$('mm');if(!box)return;if(!G||!open
    if(i.k=='turn'){x.beginPath();x.arc(s[0],s[1],2.4,0,6.2832);x.fillStyle='#fff';x.fill()}x.lineWidth=3.2;x.lineJoin='round';x.strokeStyle='#081a10';x.strokeText(t,lx,ly);x.fillStyle=MMC[i.k];x.fillText(t,lx,ly)}
  const w=E.wind(h);if(w&&w.kmh>=3){const an=(w.dir+180)*RAD-t0,ux=Math.sin(an),uy=-Math.cos(an),cx=W-15,cy=sideOn?15:Hh-15;x.beginPath();x.arc(cx,cy,12,0,6.2832);x.fillStyle='rgba(8,26,16,.78)';x.fill();x.beginPath();x.moveTo(cx-ux*7,cy-uy*7);x.lineTo(cx+ux*7,cy+uy*7);x.lineTo(cx+ux*2-uy*4,cy+uy*2+ux*4);x.moveTo(cx+ux*7,cy+uy*7);x.lineTo(cx+ux*2+uy*4,cy+uy*2-ux*4);x.strokeStyle='#fff';x.lineWidth=1.6;x.stroke()}
  if(sideOn)strip(x,W,Hh,a,p,!from&&G.st=='aim'?PV:null);
- MM={W,Hh,k,lo,vc,st,ct,dp,s:sideOn,a:a.slice()};MB??=document.createElement('canvas');MB.width=cv.width;MB.height=cv.height;MB.getContext('2d').drawImage(cv,0,0)}
+ MM={W,Hh,k,lo,vc,st,ct,dp,s:sideOn,a:a.slice()};if(!cv.width||!cv.height)return;MB??=document.createElement('canvas');MB.width=cv.width;MB.height=cv.height;MB.getContext('2d').drawImage(cv,0,0)}
 // Touch the map and the aim goes there: direction, distance and the club that gets it there with least to spare.
 let MM=null;
 function aimAt(q){if(!G||G.st!='aim')return;const d=D(G.pos,q);if(d<1)return;G.t=dir(G.pos,q);G.tg=q;
@@ -487,7 +487,7 @@ let real=false,nxT=0;const Gs={},MD=()=>real?'s':'p',GM=()=>real?(A().sgame??={}
 // Stand anywhere between the markers. Half a metre a tap, and the aim stays on the same spot
 const TN=['Blue','White','Red'],teeHW=()=>Math.max(1,(A().tp?.[G.h]?4:C.tees?.[G.h]?.[A().tee]?.[2]||3)-.6);
 function teeStep(s){const h=G.h,b=E.tee(h),t=dir(b,HO[h].m||HO[h].g),w=teeHW(),n=clamp((G.tx||0)+s*.5,-w,w);if(n===G.tx){APP.toast('That is as wide as the markers go');return}G.tx=n;G.pos=E.pt(b,t,0,n);G.t=dir(G.pos,G.tg);ball.position.copy(vg(...G.pos,.0214));place();panel()}
-function start(h){bmK='';clearTimeout(nxT);G={h,log:[],rp:[],pos:E.tee(h),n:0,lie:'tee',sh:'s',tr:'s',sp:'s',st:'aim',ci:0,t:0,tx:0};window.WORLD3?.cart?.(h);FX.env(h);clearTrace();flag.position.copy(vg(...E.pin(h)));detail(h,true);suggest()}
+function start(h){bmK='';$('v-play').classList.remove('done');clearTimeout(nxT);G={h,log:[],rp:[],pos:E.tee(h),n:0,lie:'tee',sh:'s',tr:'s',sp:'s',st:'aim',ci:0,t:0,tx:0};window.WORLD3?.cart?.(h);FX.env(h);clearTrace();flag.position.copy(vg(...E.pin(h)));detail(h,true);suggest()}
 // ---------- the game plays every shot through the ball physics ----------
 const PC=PHY.course(E),SPN={s:1,b:1.25,r:.7},PM=new Map();let prev=null,lmk=null,slp=null,slpH=0;
 const shapeTilt=()=>G.sh=='s'?0:(G.sh=='d'?-1:1)*(A().hand=='l'?-1:1)*8*RAD;   // a draw curves left for a right-hander
@@ -526,7 +526,7 @@ const LIE={tee:'on the tee',ok:'fairway',semi:'light rough',rough:'rough',bare:'
 // the ground under your feet, from the laser survey: uphill or down along your aim, ball above or below your feet across it
 function stance(){const e=1.2,t=G.t,f=[Math.sin(t),Math.cos(t)],r=[f[1],-f[0]],z=(a,b)=>gz(G.pos[0]+a,G.pos[1]+b),up=Math.atan2(z(f[0]*e,f[1]*e)-z(-f[0]*e,-f[1]*e),2*e)/RAD,sd=Math.atan2(z(r[0]*e,r[1]*e)-z(-r[0]*e,-r[1]*e),2*e)/RAD*(A().hand=='l'?-1:1),o=[];if(Math.abs(up)>=1.5)o.push(`${up>0?'Uphill':'Downhill'} ${Math.round(Math.abs(up))}°`);if(Math.abs(sd)>=1.5)o.push(`ball ${sd>0?'above':'below'} your feet ${Math.round(Math.abs(sd))}°`);return o.join(', ')}
 const simw=()=>real&&document.body.classList.contains('simw'),spct=(n,v)=>`<span><small>${n}</small><b class="${v<.9?'dn':v<1?'am':''}">${pct(v)}%</b><i><u style="width:${pct(v)}%"></u></i></span>`;
-function panel(){panel0();if(G){$('v-play').classList.toggle('done',G.st=='done');sbar();swb()}}
+function panel(){if(G)$('v-play').classList.toggle('done',G.st=='done');panel0();if(G){sbar();swb()}}
 function sbar(){let b=$('sbar');if(!simw()||!G){if(b)b.hidden=true;return}if(!b){b=document.createElement('div');b.id='sbar';$('v-play').append(b);b.addEventListener('click',e=>{const k=e.target.closest('[data-g]')?.dataset.g;if(k)document.querySelector(`#gp [data-g="${k}"]`)?.click()})}b.hidden=G.st=='done';if(b.hidden)return;
  const fly=G.st=='fly',L=G.last,c=club(),[v,q]=lieNow(),land=fly&&G.land,lx=fly&&L&&!L.putt&&L.lf,s=lk(),on=s.feed&&!/^(disconnected|connecting|setting_up|disarmed)$/.test(s.unit||'')||s.on&&s.monitors>0,T=L?tilesOf(L):['Ball speed','Launch','Direction','Spin','Spin axis','Club speed','Carry','Total','Peak','Lands at'].map(n=>[n,'–']),st=!fly&&c.i>=0&&G.lie!='tee'?stance():'';
  b.innerHTML=`<div class="lc">${fly?`<div class="lk"><b>${esc(L?.c||c.n)}</b></div>`:`<div class="lk"><button data-g="c-" aria-label="Longer club">−</button><b>${esc(c.n)}<small>${c.i<0?'':Math.round(total())+' m full'}</small></b><button data-g="c+" aria-label="Shorter club">+</button></div>`}
