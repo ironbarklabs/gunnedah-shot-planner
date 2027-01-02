@@ -15,14 +15,15 @@ const LM=[1,1.15,1.1,1.35,1.3,1],LD=[1,.97,.97,.85,.9,1];E.LIES=['fairway','roug
 const lieK=k=>k<0?1:R[k]==4?3:TH[k]?4:SF[k]==1?0:SF[k]==2?2:1,lieAt=p=>lieK(idx(p[0],p[1]));E.lieAt=lieAt;
 // ---- short game and putting, as odds of holing out in k strokes ----
 const p1=E.p1,KM=7,QN=[];for(let i=0;i<24;i++){let lo=0,hi=4;const u=(i+.5)/24;for(let j=0;j<30;j++){const m=(lo+hi)/2,t=1/(1+.3275911*m/Math.SQRT2),er=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-m*m/2);er<u?lo=m:hi=m}QN.push((lo+hi)/2)}
-const putt=d=>{const a=d<.35?1:p1(d),c=(1-a)*Math.min(.5,Math.max(.02,(d-3)*.022));return[a,1-a-c,c]};
-const QL=[.15,.18,.19,.3,.22],NS=5*33,NP=41,NB=620,XT=NS+NP+NB;
+let g0=null;const putt=d=>{const a=d<.35?1:p1(d,g0),c=(1-a)*E.p3(d,g0);return[a,1-a-c,c]};
+const QL=[.135,.16,.17,.26,.19],NS=5*33,NP=41,NB=620,XT=NS+NP+NB;
 const XV=new Float32Array(XT),XW=[...Array(KM+1)].map(()=>new Float32Array(XT));
 const put=(i,P)=>{let v=0,c=0;P.forEach((p,n)=>v+=p*n);XV[i]=v;for(let k=0;k<=KM;k++){c+=P[k]||0;XW[k][i]=c}};
-for(let l=0;l<5;l++)for(let d=0;d<33;d++){const P=[0,0,0,0,0];for(const z of QN){const q=putt(z*(QL[l]*d+1.1)+.3);for(let i=0;i<3;i++)P[2+i]+=q[i]/24}put(l*33+d,P)}
+// a duffed chip costs the stroke and is played again. The tables are refilled when the handicap changes
+let hk='';const fillShort=()=>{g0=E.game();const k=JSON.stringify(g0);if(k==hk)return;hk=k;for(let l=0;l<5;l++)for(let d=0;d<33;d++){const P=[0,0,0,0,0,0],ck=g0.ck*(l==3?2:1);for(const z of QN){const q=putt(z*(QL[l]*d+.95)*g0.ch+.3);for(let i=0;i<3;i++){P[2+i]+=q[i]/24*(1-ck);P[3+i]+=q[i]/24*ck}}put(l*33+d,P)}
 for(let i=0;i<NP;i++)put(NS+i,[0,...putt(i/2)]);
+for(let i=0;i<NB;i++){const v=EX(i)+.3+(g0.pm-.05)*6;XV[NS+NP+i]=v;for(let k=0;k<=KM;k++)XW[k][NS+NP+i]=k<2?0:cdfN(k+.5-v)}};
 const CS=7,EX=d=>d<20?2.2+.02*d:d<100?2.6+.0045*(d-20):2.96+.0078*(d-100),cdfN=z=>1/(1+Math.exp(-1.7*z));
-for(let i=0;i<NB;i++){const v=EX(i)+.3;XV[NS+NP+i]=v;for(let k=0;k<=KM;k++)XW[k][NS+NP+i]=k<2?0:cdfN(k+.5-v)}
 // ---- one swing, as weighted outcomes ----
 const ZL=[-2.25,-1.46,-.87,-.39,0,.39,.87,1.46,2.25],WL=[.035,.09,.15,.15,.15,.15,.15,.09,.035],ZD=[-1.22,0,1.22],ZG=[-1.6,-.9,-.42,0,.42,.9,1.6],NO=3e6;
 // scratch space for outcomes: a little for one swing, a lot only on the thread that fills whole holes
@@ -44,14 +45,14 @@ const stops=(px,py,sx,sy,za,H,hs,end,ds,TK,band,out)=>{ // thickness met along o
  if(TK)for(const t of TK){const al=(t[0]-px)*sx+(t[1]-py)*sy;if(al<.5||al>=end)continue;const la=(t[0]-px)*sy-(t[1]-py)*sx,w=Math.max(.08,al*band),ov=Math.max(0,Math.min(la+w/2,t[2]+.02)-Math.max(la-w/2,-t[2]-.02))/w;if(ov<=0)continue;const k=idx(t[0],t[1]),u=al/hs,i=Math.floor(u),z=(i+1<H.length?H[i]+(H[i+1]-H[i])*(u-i):H[H.length-1])+za-(k<0?za:GZ[k]);if(z>.6*E.treeH(t[3]))continue;const o=-Math.log(Math.max(.001,1-ov));O+=o;S1.push(al);V1.push(O)}
  out[0]=O;out[1]=0;if(O>0){for(let i=0;i<S1.length;i++)if(V1[i]>=O/2){out[1]=S1[i];break}}};
 const so=[0,0];
-function swing(qx,qy,self,lie,t,d,c,fin,tr,jit=0){st.k=0;st.fw=st.tr=st.wa=st.gr=0;const P=tr=='p',m=LM[lie]*S.spr,za=zat(qx,qy),bx=qx+Math.sin(t)*d,by=qy+Math.cos(t)*d,zb=zat(bx,by),r0=E.roll(c,tr),gr=(zb-zat(bx-Math.sin(t)*14,by-Math.cos(t)*14))/14,rl=P?d*(1-E.PF(d)):Math.min(r0*Math.max(.55,Math.min(1.6,1/Math.max(.3,1+gr*6))),d*.2),C0=Math.max(4,d-(fin&&!P?rl/2:rl)),sp=c.sp*m*RAD,sd=(P?d*.1:Math.min(c.sd,d*.09))*m,H=heights(c,P?C0:Math.max(4,C0+adj(c,zb-za,tr)),tr),Z=FINE?ZF:P?[-1.4,-.6,0,.6,1.4]:ZL,W=FINE?WF:P?[.13,.23,.28,.23,.13]:WL,nz=Z.length,pm=P?0:.04,ds=FINE?1:3,ZQ=FINE?ZG:ZD;
+function swing(qx,qy,self,lie,t,d,c,fin,tr,jit=0){st.k=0;st.fw=st.tr=st.wa=st.gr=0;const P=tr=='p',m=LM[lie]*S.spr,za=zat(qx,qy),bx=qx+Math.sin(t)*d,by=qy+Math.cos(t)*d,zb=zat(bx,by),r0=E.roll(c,tr),gr=(zb-zat(bx-Math.sin(t)*14,by-Math.cos(t)*14))/14,rl=P?d*(1-E.PF(d)):Math.min(r0*Math.max(.55,Math.min(1.6,1/Math.max(.3,1+gr*6))),d*.2),C0=Math.max(4,d-(fin&&!P?rl/2:rl)),sp=c.sp*m*RAD,sd=(P?d*.1:Math.min(c.sd,d*.09))*m,H=heights(c,P?C0:Math.max(4,C0+adj(c,zb-za,tr)),tr),Z=FINE?ZF:P?[-1.4,-.6,0,.6,1.4]:ZL,W=FINE?WF:P?[.13,.23,.28,.23,.13]:WL,nz=Z.length,pm=P?0:E.pmis(c,LM[lie]),ds=FINE?1:3,ZQ=FINE?ZG:ZD;
  let TK=null;if(FINE&&!NT){TK=trunksNear(qx+Math.sin(t)*d/2,qy+Math.cos(t)*d/2,d/2+6)}
  for(let a=0;a<nz+(pm?1:0);a++){const mis=a==nz,w0=mis?pm:(1-pm)*W[a],tt=t+(mis?0:Z[a]*sp),sx=Math.sin(tt),sy=Math.cos(tt);let w=w0;const px=qx+jit*(JX[a]||0),py=qy+jit*(JY[a]||0);
   const cut=(ps,q)=>{if(ps<.015)return;const b=Math.max(0,q-2);st.tr+=w*ps;st.k+=w*ps*.1;add(code(px+sx*b,py+sy*b,4),w*ps,0);w*=1-ps};
   if(!NT&&!mis){const band=sp*(a==0||a==nz-1?.7:(Z[a+1]-Z[a-1])/2);stops(px,py,sx,sy,za,H,3,C0,ds,TK,band,so);if(so[0]>0)cut(1-Math.exp(-so[0]),so[1])}
   if(P&&!NT){ // along the ground: trunks, and crowns that hang to the turf
    let O=0,h=0;for(let q=C0;q<d;q+=ds){const k=idx(px+sx*q,py+sy*q);if(k<0)break;const o=(TH[k]&&TB[k]<.6?MU[k]:0)*ds+(TKR[k]||0)*ds;if(o){O+=o;h=h||q}}if(O>0)cut(1-Math.exp(-O),h||C0)}
-  for(let b=0,nb=mis?3:ZQ.length;b<nb;b++){const Cd=mis?C0*(.55+.12*b):C0+ZQ[b]*sd,wb=w/nb,lx=px+sx*Cd,ly=py+sy*Cd,k=idx(lx,ly);let res=k<0?3:R[k],ex=lx,ey=ly;
+  for(let b=0,nb=mis?3:ZQ.length;b<nb;b++){const Cd=mis?C0*(.53+.12*b):C0+ZQ[b]*sd,wb=w/nb,lx=px+sx*Cd,ly=py+sy*Cd,k=idx(lx,ly);let res=k<0?3:R[k],ex=lx,ey=ly;
    if(res<2||res==4){const r=res==4?rl*.1:rl,e=Cd+r;ex=px+sx*e;ey=py+sy*e;const ke=idx(ex,ey);let wet=false;for(let u=P?.2:.5;u<1;u+=P?.2:.5){const km=idx(px+sx*(Cd+r*u),py+sy*(Cd+r*u));if(km>=0&&R[km]==2)wet=true}res=wet?2:ke<0?3:R[ke]}
    if(res==3){st.wa+=wb;add(self,wb,1)}
    else if(res==2){st.wa+=wb;let q=Cd;for(;q>6;q-=3){const kk=idx(px+sx*q,py+sy*q);if(kk>=0&&R[kk]!=2&&R[kk]!=3)break}add(code(px+sx*q,py+sy*q),wb,1)}
@@ -70,9 +71,9 @@ const okAim=(h,b)=>{const k=idx(b[0],b[1]);if(k<0||R[k]||TH[k])return false;for(
 // a line is worth considering when trees would stop a perfect strike less than a third of the time; from trouble every line is
 const open=(p,t,d,c,fin,tr='s')=>{const b=go(p,t,d),rl=E.RL(c,tr,p,b,d),f=FL(c,Math.max(5,d-(fin?rl/2:rl)),tr,rise(p,b));return E.stop(p,t,f,{},Math.max(5,f.Cd-4))<.34};
 // A hole's answers stay good until something they rest on changes: its tee, flag, ball, wind, green edge, the trees or the bag
-let cache={},ac={},sg={},dirty=true;const sig=h=>{S=E.S();return JSON.stringify([S.tee,S.ball[h],S.pin[h],E.wind(h),S.bag,S.sk,S.spr,S.firm,S.hand,S.tp?.[h],S.gp?.[h],S.th])};
+let cache={},ac={},sg={},dirty=true;const sig=h=>{S=E.S();return JSON.stringify([S.tee,S.ball[h],S.pin[h],E.wind(h),S.bag,S.sk,S.sk?0:S.hcp,S.spr,S.firm,S.hand,S.tp?.[h],S.gp?.[h],S.th])};
 const fresh=()=>{if(!dirty)return;dirty=false;for(let h=1;h<19;h++){const k=sig(h);if(sg[h]!==k){sg[h]=k;delete cache[h];for(const t of['safe','smart','go'])delete ac[h+t]}}};
-E.solve=h=>{S=E.S();fresh();const key=h;greenMask(h);if(cache[key]){M=cache[key];wd=M.wd;return M}room(NO);wd=E.wind(h);
+E.solve=h=>{S=E.S();fresh();fillShort();const key=h;greenMask(h);if(cache[key]){M=cache[key];wd=M.wd;return M}room(NO);wd=E.wind(h);
  const H=HO[h],pin=E.pin(h),s0=E.start(h),tee=!S.ball[h],pts=[E.tee(h),s0,pin,H.g,...(H.m?[H.m]:[])],x0=Math.min(...pts.map(p=>p[0]))-52,y0=Math.min(...pts.map(p=>p[1]))-52,nx=Math.ceil((Math.max(...pts.map(p=>p[0]))+52-x0)/CS),ny=Math.ceil((Math.max(...pts.map(p=>p[1]))+52-y0)/CS),map=new Int16Array(nx*ny).fill(-1),far=Math.max(D(s0,pin),D(E.tee(h),pin))+6,X=[];
  M={h,pin,g:H.g,gr:C.greens[h],m:H.m,p3:H.p==3,par:H.p,x0,y0,nx,ny,map,n:0,bag:E.bag(),wd};
  const all=[];for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=x0+(i+.5)*CS,y=y0+(j+.5)*CS,k=idx(x,y);if(k<0||R[k]==2||R[k]==3||R[k]==1)continue;const d=D([x,y],pin);if(d<30||d>far||E.lane(h,[x,y])>46)continue;all.push([d,x,y,j*nx+i,lieK(k)])}
@@ -176,9 +177,9 @@ E.local=(h,l,i,gain,c,rad)=>{const b=E.base(h,l,i),O=[],s=4,B=new Float32Array(2
  if(!gain)for(const o of O)if(o[3]>=0)o[2]-=Math.min(B[o[3]],B[o[3]-1]??99,B[o[3]+1]??99);return O};
 E.heat=h=>{const m=E.solve(h),B=new Float32Array(120).fill(99);m.X.forEach((c,i)=>{const b=Math.floor(c[0]/6);if(m.V[i]<B[b])B[b]=m.V[i]});return m.X.map((c,i)=>{const b=Math.floor(c[0]/6);return[c[1],c[2],m.V[i]-Math.min(B[b],B[b-1]??99,B[b+1]??99)]})};
 // ---- simulated play: the plan while the ball is on it, the best shot from wherever it ends up otherwise ----
-const N=E.N,roll2=d=>{if(d<.35||Math.random()<p1(d))return 1;return Math.random()<Math.min(.5,Math.max(.02,(d-3)*.022))?3:2};
+const N=E.N,roll2=d=>{const n=E.putts(d),t=E.tl;if(t){t.pu+=n;t.h++;if(n>2)t.p3++}return n};
 E.playOnce=(h,L,rec)=>{const m=E.solve(h),pin=m.pin;let pos=E.start(h),n=0,lie=S.ball[h]?lieAt(pos):5,i=0;
- while(n<11){const d=D(pos,pin);if(E.onG(h,pos))return n+roll2(d);if(d<=32.4){n++;return n+roll2(Math.abs(N())*(QL[lie%5]*d+1.1)+.3)}
+ while(n<11){const d=D(pos,pin);if(E.onG(h,pos)){if(E.tl&&n<=m.par-2)E.tl.gir++;return n+roll2(d)}if(d<=32.4){const g=E.game();n++;let k=0;if(Math.random()<g.ck*(lie==3?2:1)){n++;k=1}const u=roll2(Math.abs(N())*(QL[lie%5]*d+.95)*g.ch+.3);if(E.tl){E.tl.sg++;E.tl.ud+=u==1&&!k}return n+u}
   const l=L[i];let b,c,fin,o={};if(l&&(i==0||D(pos,l.a)<15&&lie!=4)){b=l.aim||l.b;c=l.c;fin=l.fin;o=l.o;i++}
   else{i=99;M=m;const k=code(pos[0],pos[1]),a=k<m.n&&m.pol[k];if(!a){fin=E.reach(h,pos,pin);c=fin?E.pick(h,pos,pin,false):m.bag.find(x=>x.i!=0);b=fin?pin:go(pos,dir(pos,pin),Math.min(.93*(c.c+c.r),d-60))}
    else{const cc=m.X[k];b=go([cc[1],cc[2]],a[0],a[1]);c=a[2];fin=a[3];o=a[4]=='s'?{}:{tr:a[4]}}}

@@ -45,3 +45,4 @@ The helper listens on port 921 for any connector that speaks GSPro's Open Connec
 - Clubhouse, tee furniture, cart and birds modelled with Sculta 0.6 (https://github.com/wrong-nebula/sculta), MIT
 - Golfer: body mesh from Microsoft Rocketbox, MIT. The full swing is built from published tour averages (Sportsbox AI, GEARS, TPI and Cheetham's study of 94 PGA and European Tour players), with the positions in between fitted by eye. Putting stance from the CMU Graphics Lab Motion Capture Database: the data used in this project was obtained from mocap.cs.cmu.edu, created with funding from NSF EIA-0196217
 - Lie penalties: light rough, rough and sand speed follow GSPro's own figures as measured from its log by bpgpitt10/nova-v0. Bare dirt, leaf litter and sand spin are estimates
+- Handicap scoring: putting, chipping and mishit rates for 5, 10 and 15 handicaps tuned to averages published by Shot Scope (via MyGolfSpy and Golf Monthly) and Arccos

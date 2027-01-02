@@ -45,7 +45,12 @@ E.bind=s=>{S=s;E.rebuild();E.clear()};
 let cache={};E.clear=()=>{cache={};E.warm&&E.warm()};
 // Spread for a 5, 10 or 15 handicap. Long tee shots: Broadie 2008, direction error 5.4 degrees for scores 70 to 83 and 6.4 for 84 to 97, read
 // off at 80, 85 and 90. Mid-irons: his miss distances from 100 to 150 yards, 8.7% and 12% of the shot. Clubs between are in between.
-const SK={5:[5.6,4.05,.07],10:[6,4.55,.08],15:[6.4,5.05,.09]};
+// What a handicap does to a golfer's game, from published averages (Shot Scope, Arccos): d0 is the length in metres that sets how putts drop off, tp how fast three putts
+// come, ch the size of a chip's leave, ck how often one is duffed, pm how often a full shot is badly mishit
+const SK={5: [5.6, 4.05, 0.07], 10: [6, 4.55, 0.08], 15: [6.4, 5.05, 0.09]},HG={0: {d0: 2.25, tp: 0.013, ch: 0.95, ck: 0.01, pm: 0.015}, 5: {d0: 2.02, tp: 0.018, ch: 1.05, ck: 0.025, pm: 0.035}, 10: {d0: 1.9, tp: 0.021, ch: 1.22, ck: 0.05, pm: 0.1}, 15: {d0: 1.75, tp: 0.03, ch: 1.42, ck: 0.09, pm: 0.175}, 25: {d0: 1.5, tp: 0.045, ch: 1.9, ck: 0.18, pm: 0.32}};
+let gk=null,gv=null;E.game=()=>{const h=Math.max(0,Math.min(25,+(S.sk||S.hcp||10)));if(gk===h)return gv;gk=h;const K=[0,5,10,15,25];let i=0;while(i<3&&h>K[i+1])i++;const f=(h-K[i])/(K[i+1]-K[i]),a=HG[K[i]],b=HG[K[i+1]],o={};for(const k in a)o[k]=a[k]+(b[k]-a[k])*f;return gv=o};
+// chance of a bad mishit: long clubs and poor lies make it likelier
+E.pmis=(c,lf=1)=>Math.min(.4,E.game().pm*(c.i==0?1:c.c>150?1.15:c.c<115?.75:1)*(lf>1?1+(lf-1)*1.2:1));
 const skill=B=>{const k=SK[S.sk];if(!k||!B.length)return B;const top=Math.max(...B.map(c=>c.c));for(const c of B){const q=Math.max(0,Math.min(1,(c.c/top-.6)/.4));c.sp=+(k[1]+(k[0]-k[1])*q).toFixed(2);c.sd=Math.max(3,c.c*k[2])}return B};
 E.bag=()=>skill(S.bag.map((c,i)=>({n:c[0],c:+c[1]||0,r:+c[2]||0,sp:+c[3]||5,sd:+c[4]||8,ap:+c[5]||28,de:+c[6]||47,la:+c[7]||18,sn:+c[8]||0,i})).filter(c=>c.c>0).sort((a,b)=>b.c-a.c));
 E.tee0=h=>{const b=C.tees?.[h]?.[S.tee];if(b)return[b[0],b[1]];const H=HO[h],a=H.m||H.g,rest=H.m?D(H.m,H.g):0;return go(a,dir(a,H.t),H.l[S.tee]-rest)};
@@ -191,8 +196,8 @@ E.strike=(a,t,Cd,rl,c,o={},curve=0,luck=0)=>{const za=gz(a[0],a[1]),e0=pt(a,t,Cd
  for(let s=1;s<=rl;s++){e=go(land,h2,s);P.push([e[0],e[1],s<rl*.3?.35*Math.abs(Math.sin(s*1.3)):0]);if(at(...e)==2)return{P,p:e,land,res:'water',dry}}
  const k=at(...e);return{P,p:[e[0],e[1]],land,res:k==3?'out':k==4?'sand':k==1?'building':th(...e)>3&&tb(...e)<9?'under':'ok',dry}};
 const N=()=>{let u=0;while(!u)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(6.28318*Math.random())};E.N=N;
-E.swing=(h,a,b,c,fin,o={},lie=1)=>{const d=D(a,b),tr=o.tr||'s',rl=RL(c,tr,a,b,d),mis=Math.random()<.04?.55+.25*Math.random():1,Cd=Math.max(4,(d-(fin?rl/2:rl))*mis+N()*(tr=='p'?d*.1:Math.min(c.sd,d*.09))*S.spr*lie),t=dir(a,b)+N()*c.sp*S.spr*lie*(o.sh&&o.sh!='s'?1.12:1)*RAD;return E.strike(a,t,Cd,rl,c,o,0,.25)};
-const p1=d=>.97/(1+(d/2.1)**2.3),putts=d=>{if(d<.35)return 1;if(Math.random()<p1(d))return 1;return Math.random()<Math.min(.5,Math.max(.02,(d-3)*.022))?3:2};E.p1=p1;
+E.swing=(h,a,b,c,fin,o={},lie=1)=>{const d=D(a,b),tr=o.tr||'s',rl=RL(c,tr,a,b,d),mis=Math.random()<E.pmis(c,lie)?.5+.3*Math.random():1,Cd=Math.max(4,(d-(fin?rl/2:rl))*mis+N()*(tr=='p'?d*.1:Math.min(c.sd,d*.09))*S.spr*lie),t=dir(a,b)+N()*c.sp*S.spr*lie*(o.sh&&o.sh!='s'?1.12:1)*RAD;return E.strike(a,t,Cd,rl,c,o,0,.25)};
+const p1=(d,g=E.game())=>.975/(1+(d/g.d0)**2.15),p3=(d,g=E.game())=>Math.min(.55,Math.max(.01,(d-2.5)*g.tp)),putts=d=>{const g=E.game();return d<.35||Math.random()<p1(d,g)?1:Math.random()<p3(d,g)?3:2};E.putts=putts;E.p1=p1;E.p3=p3;
 // plays one hole following the plan while the ball is on it, then improvises
 E.playOnce=(h,L,rec)=>{const pin=E.pin(h);let pos=E.start(h),n=S.ball[h]?0:0,lie='ok',i=0;const B=E.bag();
  while(n<11){const d=D(pos,pin);
